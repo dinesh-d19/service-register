@@ -1,0 +1,228 @@
+@import "tailwindcss";
+
+/* Tailwind scans these for class names. */
+@source "../templates";
+@source "../**/templates";
+@source "../**/*.py";
+@source "../static/js";
+
+/* Sidebar collapsed to an icon rail: <html class="sidebar-collapsed"> (see layouts/app.html). */
+@custom-variant collapsed (&:where(.sidebar-collapsed, .sidebar-collapsed *));
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("../fonts/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2");
+}
+
+/* ---------------------------------------------------------------------------
+   Design tokens. Light, soft, rounded. Change a value here to re-theme the app.
+   --------------------------------------------------------------------------- */
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  /* Workshop teal (20 Oct 2026): built from the logo's teal-green; it replaced a soft lavender.
+     Brand = links, tints, active states and focus rings; forest = the solid primary buttons
+     (the same family, a step deeper). Warm amber (Tailwind's) is the highlight colour. */
+  --color-brand-50: #f0fdfa;
+  --color-brand-100: #ccfbf1;
+  --color-brand-200: #99f6e4;
+  --color-brand-300: #5eead4;
+  --color-brand-400: #2dd4bf;
+  --color-brand-500: #14b8a6;
+  --color-brand-600: #0d9488;
+  --color-brand-700: #0f766e;
+  --color-brand-800: #115e59;
+  --color-brand-900: #134e4a;
+
+  --color-forest-50: #effaf7;
+  --color-forest-100: #d3f1ea;
+  --color-forest-200: #a8e2d5;
+  --color-forest-500: #149a88;
+  --color-forest-600: #0f7f72;
+  --color-forest-700: #0d6b61;
+  --color-forest-800: #0b5751;
+  --color-forest-900: #08433f;
+
+  /* Page canvas behind the white cards: a warm off-white; deep teal-black ink. */
+  --color-canvas: #f5f4ef;
+  --color-ink: #13232b;
+  --color-muted: #5b6b70;
+
+  --shadow-soft: 0 1px 2px rgb(16 24 40 / 0.04), 0 1px 3px rgb(16 24 40 / 0.04);
+  --shadow-lift: 0 8px 24px -6px rgb(15 118 110 / 0.14), 0 2px 6px rgb(16 24 40 / 0.05);
+}
+
+@layer base {
+  html { -webkit-tap-highlight-color: transparent; }
+  /* Laptops (23 Oct 2026): one look on every laptop. A 1920px screen at Windows' usual 150%
+     scaling gives the browser only ~1280px, and the app came out 1.5x bigger than on a
+     1920px laptop at 100%. From 1024px wide the root size grows with the width — 16px at
+     1920 (unchanged), 14px (87.5%) by ~1680 and below — and everything sized in rem scales
+     with it. Phones and tablets keep 16px. Breakpoints are unaffected (rem in media queries
+     is the browser's 16px). */
+  @media (min-width: 1024px) {
+    html { font-size: clamp(14px, calc(100vw / 120), 16px); }
+  }
+  body { color: var(--color-ink); }
+  /* Page background (20 Oct 2026, Workshop teal; after Mintlify's teal-and-ochre hero band):
+     a soft teal band across the top of the page with an amber haze at its right, fading into
+     the warm canvas, over a faint teal dot grid. The white cards float on it. The band
+     scrolls away with the page; the dots stay put. */
+  body.app-bg {
+    background-color: var(--color-canvas);
+    background-image:
+      radial-gradient(760px 340px at 88% -40px, rgb(253 224 71 / 0.42), transparent 70%),
+      radial-gradient(900px 380px at 18% -60px, rgb(45 212 191 / 0.40), transparent 72%),
+      linear-gradient(180deg, rgb(178 245 234 / 0.85) 0, rgb(204 251 241 / 0.42) 240px, rgb(204 251 241 / 0) 460px),
+      radial-gradient(rgb(15 118 110 / 0.08) 1px, transparent 1.2px);
+    background-size: 100% 520px, 100% 520px, 100% 520px, 22px 22px;
+    background-repeat: no-repeat, no-repeat, no-repeat, repeat;
+    background-attachment: scroll, scroll, scroll, fixed;
+  }
+  [x-cloak] { display: none !important; }
+  /* Thin, quiet scrollbar for small scrolling panels (e.g. repair history). */
+  .thin-scroll { scrollbar-width: thin; scrollbar-color: var(--color-brand-200) transparent; }
+  .thin-scroll::-webkit-scrollbar { width: 6px; }
+  .thin-scroll::-webkit-scrollbar-thumb { background: var(--color-brand-200); border-radius: 9999px; }
+  .thin-scroll::-webkit-scrollbar-track { background: transparent; }
+  /* Numbered fan rows in the inward form */
+  .row-counter { counter-reset: fan; }
+  .row-counter [data-row]:not([hidden]) { counter-increment: fan; }
+  .row-counter [data-row-number]::before { content: counter(fan); }
+}
+
+/* Animated logo: the fan (blades + cap, nothing around it) turns slowly anti-clockwise
+   about its centre (50,50) — one turn every 10s, subtle rather than busy (13 Oct 2026). */
+@keyframes fz-blades-ccw {
+  to { transform: rotate(-360deg); }
+}
+.fz-logo .animated-blades {
+  transform-box: view-box;
+  transform-origin: 50px 50px;
+  animation: fz-blades-ccw 10s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fz-logo .animated-blades { animation: none; }
+}
+
+/* The "Acme Service" wordmark (components/wordmark.html): the technician from the approved
+   reference (static/img/technician.png) stands beside the last "e" of Service, spanner just
+   touching it (13 Oct 2026). Sized in em from the text, so he scales with the wordmark; the
+   space after the "e" makes room for him, and nothing after the wordmark is overlapped. */
+.fz-wordmark { white-space: nowrap; }
+.fz-wordmark .fz-e { position: relative; display: inline-block; padding-right: 1em; }
+.fz-wordmark .fz-mascot {
+  /* As in the reference: 1.48em tall (about twice the capital height), feet about 0.37em
+     below the baseline — bottom is measured from the bottom of the line box, which is the
+     descender (about 0.35em in Plus Jakarta Sans) below it — and starting just past the "e". */
+  position: absolute; left: 0.52em; bottom: -0.02em; height: 1.48em; width: auto;
+  max-width: none; pointer-events: none; user-select: none;
+}
+
+@layer components {
+  /* Buttons are pills. Primary = dark, like the reference "Add New Task". */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold
+      transition select-none focus-visible:outline-2 focus-visible:outline-offset-2
+      focus-visible:outline-brand-500 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-lg { @apply px-6 py-3 text-base; }
+  .btn-sm { @apply px-3 py-1.5 text-xs; }
+  .btn-primary { @apply bg-forest-800 text-white shadow-sm hover:bg-forest-900 active:bg-forest-900; }
+  .btn-secondary { @apply bg-white text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-slate-50; }
+  .btn-danger { @apply bg-rose-600 text-white hover:bg-rose-700; }
+  .btn-danger-soft { @apply bg-rose-50 text-rose-700 hover:bg-rose-100; }
+  .btn-warning { @apply bg-amber-400 text-amber-950 hover:bg-amber-500; }
+  /* Store cards' "Out of stock" (27 Oct 2026): a calm amber, second to the dark Issue button. */
+  .btn-stock { @apply bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200 hover:bg-amber-100; }
+  /* Executive primary action in modals (e.g. Approve spares request). Use with .btn. */
+  .btn-exec { @apply rounded-xl bg-slate-900 px-5 py-2.5 text-white shadow-md hover:bg-black; }
+  /* "+ New Inward Job" everywhere (top bar, drawer, Desk, Dashboard): executive slate-black. */
+  .btn-inward {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-slate-800 bg-slate-900
+      px-4 py-2.5 text-xs font-semibold tracking-wide text-white shadow-sm shadow-slate-900/20
+      transition-all duration-200 select-none hover:bg-black focus-visible:outline-2
+      focus-visible:outline-offset-2 focus-visible:outline-slate-500;
+  }
+  /* Workshop stage actions: the colour matches the stage's tint on the Workshop page.
+     One shade darker than the 600s for amber / sky / emerald so white text stays readable
+     (WCAG AA 4.5:1). Use with .btn, e.g. "btn btn-stage btn-diagnose". */
+  .btn-stage { @apply rounded-xl shadow-sm transition-all; }
+  .btn-diagnose { @apply bg-amber-700 text-white shadow-amber-600/20 hover:bg-amber-800; }
+  .btn-collect { @apply bg-sky-700 text-white shadow-sky-600/20 hover:bg-sky-800; }
+  .btn-repair { @apply bg-indigo-600 text-white shadow-indigo-500/20 hover:bg-indigo-700; }
+  .btn-repair-soft { @apply bg-indigo-50 text-indigo-700 hover:bg-indigo-100; }
+  .btn-finish { @apply bg-emerald-700 text-white shadow-emerald-600/20 hover:bg-emerald-800; }
+  .icon-btn {
+    @apply relative inline-flex size-10 items-center justify-center rounded-full bg-white text-slate-600
+      ring-1 ring-inset ring-slate-200 transition hover:bg-slate-50 hover:text-slate-900;
+  }
+
+  .card { @apply rounded-2xl border border-slate-100 bg-white shadow-soft; }
+
+  /* Numbered section heading with an icon tile (inward page). */
+  .section-tile { @apply flex size-12 shrink-0 items-center justify-center rounded-2xl bg-forest-100 text-forest-700; }
+  .card-header { @apply flex items-center justify-between gap-3 px-5 pt-5 pb-3; }
+  .card-title { @apply text-base font-bold text-slate-900; }
+  .card-body { @apply px-5 pb-5; }
+  .card-header + .card-body { @apply pt-0; }
+  .card-body:first-child { @apply pt-5; }
+
+  .page-eyebrow { @apply text-sm text-muted; }
+  .page-title { @apply text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl; }
+
+  .label { @apply mb-1.5 block text-xs font-bold text-slate-800; }
+  .muted { @apply text-sm text-muted; }
+  .field {
+    @apply block w-full rounded-xl border-0 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900
+      ring-1 ring-inset ring-slate-200 placeholder:text-slate-400 focus:bg-white focus:ring-2
+      focus:ring-brand-400;
+  }
+  .pill-search {
+    @apply block w-full rounded-full border-0 bg-white py-2.5 pl-10 pr-4 text-sm ring-1 ring-inset
+      ring-slate-200 placeholder:text-slate-400 focus:ring-2 focus:ring-brand-400;
+  }
+
+  .table { @apply min-w-full text-sm; }
+  .table th { @apply px-4 py-3 text-left text-xs font-semibold whitespace-nowrap text-muted; }
+  .table thead tr { @apply border-b border-slate-100; }
+  .table td { @apply px-4 py-3.5 align-top text-slate-700; }
+  .table tbody tr { @apply border-b border-slate-100 last:border-0 hover:bg-brand-50/40; }
+
+  .dl { @apply grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2; }
+  .dl dt { @apply text-xs font-medium text-muted; }
+  .dl dd { @apply mt-1 text-sm text-slate-900; }
+  .chip { @apply inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600; }
+  .count { @apply rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-slate-200; }
+
+  /* Soft growth / status indicator next to a metric, e.g. +12% */
+  .delta-up { @apply rounded-full bg-emerald-100 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700; }
+  .delta-down { @apply rounded-full bg-rose-100 px-1.5 py-0.5 text-[11px] font-semibold text-rose-700; }
+  .delta-flat { @apply rounded-full bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-600; }
+}
+
+/* ---- Single-screen pages (laptops and up) ------------------------------------------------
+   A page opts in with {% block fit %}fit-screen{% endblock %}. The window then never scrolls:
+   the main column is exactly the viewport tall, the top bar and page header stay put, and the
+   region marked .fit-fill takes the rest of the height, with .fit-scroll inside it scrolling
+   (a table keeps its header row pinned). Phones keep normal page scrolling.
+   Unlayered on purpose, so it wins over the page's own padding utilities at this size. */
+@media (min-width: 64rem) {
+  .fit-screen { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+  .fit-screen > header { flex: none; }
+  .fit-screen > main {
+    flex: 1 1 0; min-height: 0; width: 100%; display: flex; flex-direction: column;
+    padding-bottom: 1rem;
+  }
+  .fit-screen > main > *, .fit-screen .fit-fill > * { flex-shrink: 0; }
+  .fit-screen .fit-fill { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+  .fit-screen .fit-fill > .fit-fill,
+  .fit-screen .fit-scroll { flex: 1 1 0; min-height: 0; overflow: auto; }
+  .fit-screen .fit-fill > .fit-fill { overflow: visible; }
+  .fit-screen .fit-scroll thead th {
+    position: sticky; top: 0; z-index: 1; background-color: var(--color-slate-50);
+  }
+}

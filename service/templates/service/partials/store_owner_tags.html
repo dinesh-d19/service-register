@@ -1,0 +1,7 @@
+{% load ui %}
+{% comment %}Store cards (16 Oct 2026): who owns the job — its coordinator, the technician who
+asked. (The channel badge was dropped here on 26 Oct 2026.) {% include ... with job=… tech=… %}{% endcomment %}
+<div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+  <span>Coordinator: <b class="font-semibold text-slate-800">{% if job.assigned_coordinator %}{{ job.assigned_coordinator.first_name|default:job.assigned_coordinator.username }}{% else %}Shared{% endif %}</b></span>
+  <span>Technician: <b class="font-semibold text-slate-800">{% if tech %}{{ tech.first_name|default:tech.username }}{% else %}—{% endif %}</b></span>
+</div>

@@ -1,0 +1,41 @@
+{% extends "layouts/app.html" %}
+{% block title %}Users{% endblock %}
+{% block content %}
+<div class="mb-7 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <p class="page-eyebrow">Who can sign in, and what each person can do.</p>
+    <h1 class="page-title mt-1">Users</h1>
+  </div>
+  <div class="flex gap-2">
+    <a href="{% url 'users:roles' %}" class="btn btn-secondary">{% icon "key" "size-4" %} Roles &amp; permissions</a>
+    <a href="{% url 'users:new' %}" class="btn btn-primary">{% icon "user-plus" "size-4" %} Add user</a>
+  </div>
+</div>
+
+<div class="card overflow-hidden">
+  <ul class="divide-y divide-slate-100">
+    {% for u in users %}
+    <li>
+      <a href="{% url 'users:edit' u.pk %}" class="flex items-center gap-4 px-4 py-3 hover:bg-slate-50 sm:px-5">
+        <span class="flex size-10 shrink-0 items-center justify-center rounded-full {% if u.is_active %}bg-brand-100 text-brand-800{% else %}bg-slate-100 text-slate-400{% endif %} text-sm font-semibold">{{ u.first_name|default:u.username|first|upper }}</span>
+        <div class="min-w-0 flex-1">
+          <p class="truncate text-sm font-medium {% if not u.is_active %}text-slate-400 line-through{% endif %}">{{ u }} <span class="font-normal text-slate-400">@{{ u.username }}</span></p>
+          <div class="mt-1 flex flex-wrap gap-1">
+            {% for g in u.groups.all %}<span class="chip">{{ g.name }}</span>{% empty %}<span class="text-xs text-amber-600">No role</span>{% endfor %}
+          </div>
+        </div>
+        {% if not u.is_active %}<span class="chip">Inactive</span>{% endif %}
+        <span class="text-slate-300">{% icon "chevron-right" "size-4" %}</span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+
+<div class="card mt-6">
+  <div class="card-header"><h2 class="card-title">Roles</h2><a href="{% url 'users:roles' %}" class="text-xs font-semibold text-brand-700 hover:underline">Manage roles &amp; feature permissions →</a></div>
+  <dl class="card-body dl">
+    {% for r in roles %}<div><dt>{{ r.name }} <span class="text-slate-400">· {{ r.members }} {% if r.members == 1 %}person{% else %}people{% endif %}</span></dt><dd>{{ r.description|default:"—" }}</dd></div>{% endfor %}
+  </dl>
+</div>
+{% endblock %}

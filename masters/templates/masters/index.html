@@ -1,0 +1,23 @@
+{% extends "layouts/app.html" %}
+{% block title %}Master data{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title="Master data" subtitle="Lists that drive the dropdowns across the app. Nothing is ever deleted — deactivate instead." %}
+<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+  {% for kind, m, count in cards %}
+  <a href="{% url 'masters:list' kind %}" class="card group p-5 transition hover:shadow-md hover:ring-brand-200">
+    <div class="flex items-start justify-between">
+      <p class="text-base font-semibold group-hover:text-brand-700">{{ m.title }}</p>
+      <span class="text-2xl font-semibold tabular-nums text-slate-300 group-hover:text-brand-600">{{ count }}</span>
+    </div>
+    <p class="mt-1 text-sm text-muted">{{ m.description }}</p>
+  </a>
+  {% endfor %}
+  <a href="{% url 'masters:job_numbering' %}" class="card group p-5 transition hover:shadow-md hover:ring-brand-200">
+    <div class="flex items-start justify-between">
+      <p class="text-base font-semibold group-hover:text-brand-700">Job numbering</p>
+      <span class="text-slate-300 group-hover:text-brand-600">{% icon "cog-6-tooth" "size-6" %}</span>
+    </div>
+    <p class="mt-1 text-sm text-muted">Job number format, padding and when the counter starts again.</p>
+  </a>
+</div>
+{% endblock %}

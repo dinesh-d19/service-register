@@ -1,0 +1,172 @@
+{% extends "layouts/app.html" %}
+{% load static %}
+{% block title %}New inward{% endblock %}
+{% block width %}max-w-none{% endblock %}
+{# Even page padding; spacing tuned so the whole form fits one desktop screen. #}
+{% block main_padding %}pb-28 pt-4 md:pb-1 md:pt-4{% endblock %}
+{% block content %}
+{% comment %}New Inward: hero banner, "1. Who sent it?" (with known-sender panel), "2. Fans in the box".
+Green accents are specific to this page (from the approved mock); the rest of the app is purple.
+Drafts (15 Oct 2026): the form autosaves to this browser as you type (inwardDraft in app.js);
+"Save as draft" saves at once; opening the page with a draft waiting offers Resume / Start new.
+A successful save clears the draft.{% endcomment %}
+
+<div class="space-y-4" x-data="inwardDraft('{{ draft_key }}', {{ form.is_bound|yesno:'true,false' }})">
+{# ---------- A draft from last time ---------- #}
+<div x-show="draft" x-cloak role="status" class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3">
+  <p class="flex items-center gap-2.5 text-sm text-amber-900">{% icon "clock" "size-5 shrink-0 text-amber-600" %}
+    <span><b class="font-semibold">You have an unsaved inward draft.</b> <span class="text-amber-800" x-text="summary"></span></span></p>
+  <div class="flex flex-wrap gap-2">
+    <button type="button" class="btn btn-sm btn-primary" @click="resume()">{% icon "arrow-uturn-left" "size-4" %} Resume draft</button>
+    <button type="button" class="btn btn-sm btn-secondary" @click="startNew()">Start new inward</button>
+  </div>
+</div>
+
+{# ---------- Hero banner ---------- #}
+<div class="relative flex min-h-[9.5rem] items-center gap-4 overflow-hidden rounded-2xl border border-emerald-200/80 bg-gradient-to-r from-emerald-100/80 via-teal-100/60 to-emerald-50/90 p-6 shadow-sm">
+  <div class="relative z-10 min-w-0">
+    <nav class="flex items-center gap-1.5 text-xs font-medium text-muted" aria-label="Breadcrumb">
+      <a href="{% url 'service:desk' %}" class="hover:text-slate-800">Inward</a>{% icon "chevron-right" "size-3" %}<span class="text-slate-700">New inward</span>
+    </nav>
+    <h1 class="mt-1.5 text-3xl font-extrabold tracking-tight text-slate-900">New <span class="text-forest-700">Inward</span></h1>
+  </div>
+  {% comment %}Illustration: a plain shipping box, a dotted arc, and the fan inside it
+  (transparent PNGs on the banner's own gradient). Flex items, not an overlay, so the heading wraps instead of being
+  covered on narrower screens: the fan from lg, the box too from xl.{% endcomment %}
+  <div class="pointer-events-none ml-auto hidden shrink-0 select-none items-center gap-2 pl-6 lg:flex" aria-hidden="true">
+    <img src="{% static 'img/inward-box.png' %}" alt="" class="hidden h-[98px] w-auto drop-shadow-[0_6px_8px_rgba(16,24,40,0.12)] xl:block">
+    {# Dotted arc from the box down and up into the fan, with an arrowhead. #}
+    <svg viewBox="0 0 160 100" class="hidden h-[100px] w-40 xl:block" fill="none">
+      <defs>
+        <marker id="inward-arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M1 1 L8 5 L1 9" class="fill-none stroke-emerald-600" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </marker>
+      </defs>
+      <path d="M6 46 C 40 104, 104 104, 148 52" class="fill-none stroke-emerald-600 stroke-2 [stroke-dasharray:4_4]" stroke-linecap="round" marker-end="url(#inward-arrow)"/>
+    </svg>
+    <img src="{% static 'img/inward-fan.png' %}" alt="" class="h-24 w-auto drop-shadow-[0_8px_10px_rgba(16,24,40,0.15)] xl:h-[118px]">
+  </div>
+</div>
+
+<form method="post" novalidate class="space-y-4" @input="queueSave()" @change="queueSave()" @submit="submitted()" x-data="{ fill(d) { for (const [k, v] of Object.entries(d)) { const el = this.$root.querySelector(`[name=${k}]`); if (el && v) { el.value = v; } } }, clear(section) { for (const el of section.querySelectorAll('input:not([type=hidden]), select, textarea')) { el.value = ''; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); } } }" @fill-sender.window="fill($event.detail)">
+  {% csrf_token %}
+  {% if form.non_field_errors or formset.non_form_errors %}
+  <div class="mb-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700 ring-1 ring-rose-200">{{ form.non_field_errors }}{{ formset.non_form_errors }}</div>
+  {% endif %}
+
+  {# ---------- 1. Who sent it? ---------- #}
+  <section class="card px-5 py-3.5">
+    <div class="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_22rem]">
+      <div class="min-w-0">
+        <div class="mb-2 flex items-start justify-between gap-3">
+          <div class="flex items-center gap-4">
+            <span class="section-tile">{% icon "user" "size-6" %}</span>
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">1. Who sent it?</h2>
+              <p class="text-xs font-normal text-slate-500">Enter the customer and courier details for this inward.</p>
+            </div>
+          </div>
+          {% comment %}Empties this section only; the fan rows below are left alone.{% endcomment %}
+          <button type="button" class="btn btn-sm btn-secondary shrink-0" @click="clear($el.closest('section'))">
+            {% icon "arrow-path" "size-4" %} Clear all
+          </button>
+        </div>
+        <div class="grid grid-cols-1 gap-x-5 gap-y-2.5 sm:grid-cols-2 lg:pl-16">
+          {# Sender name first: typing it offers known senders (name, mobile, city); picking one fills the rest. #}
+          <div x-data="senderNames('{% url 'service:sender_names' %}')" class="relative" @click.outside="open = false">
+            <label class="label" for="id_sender_name">Sender name <span class="text-rose-500">*</span></label>
+            <div class="relative">
+              <span class="pointer-events-none absolute left-3.5 top-[13px] z-10 text-slate-400">{% icon "user" "size-[18px]" %}</span>
+              <input type="text" name="sender_name" id="id_sender_name" value="{{ form.sender_name.value|default:'' }}" maxlength="150"
+                     autocomplete="off" autofocus placeholder="Type a name to find a known sender"
+                     role="combobox" aria-autocomplete="list" aria-controls="sender-name-list" :aria-expanded="open.toString()"
+                     @input="search($event.target.value)" @focus="results.length && (open = true)"
+                     @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)" @keydown.escape="open = false"
+                     @keydown.enter="if (open && results.length) { $event.preventDefault(); choose(results[active]) }"
+                     class="{{ form.sender_name.field.widget.attrs.class }} pl-10">
+            </div>
+            <ul id="sender-name-list" role="listbox" x-show="open" x-cloak x-transition.opacity.duration.100ms
+                class="absolute z-40 mt-1 max-h-72 w-full overflow-auto rounded-xl bg-white py-1 text-sm shadow-lg ring-1 ring-slate-900/10">
+              <template x-for="(s, i) in results" :key="s.mobile + '-' + i">
+                <li role="option" :aria-selected="(i === active).toString()" @mousedown.prevent="choose(s)" @mouseenter="active = i"
+                    :class="i === active ? 'bg-forest-50' : ''" class="cursor-pointer px-3 py-2">
+                  <p class="font-semibold text-slate-900" x-text="s.name"></p>
+                  <p class="text-xs text-muted" x-text="[s.mobile, s.type_label, s.city].filter(Boolean).join(' · ') + (s.fans ? ' · ' + s.fans + (s.fans > 1 ? ' fans' : ' fan') + ' before' : '')"></p>
+                </li>
+              </template>
+            </ul>
+            {% for e in form.sender_name.errors %}<p class="mt-1 text-xs font-medium text-rose-600">{{ e }}</p>{% endfor %}
+          </div>
+          {# Mobile: drives the known-sender lookup on the right #}
+          <div x-data="{ mobile: '{{ form.sender_mobile.value|default:''|escapejs }}' }">
+            <label class="label" for="id_sender_mobile">Mobile number <span class="text-rose-500">*</span></label>
+            <div class="relative">
+              <span class="pointer-events-none absolute left-3.5 top-[13px] z-10 text-slate-400">{% icon "phone" "size-[18px]" %}</span>
+              <input type="text" name="sender_mobile" id="id_sender_mobile" x-model="mobile"
+                     inputmode="numeric" maxlength="14" autocomplete="off" placeholder="10-digit mobile number"
+                     class="{{ form.sender_mobile.field.widget.attrs.class }} pl-10 pr-10"
+                     hx-get="{% url 'service:sender_lookup' %}" hx-trigger="input changed delay:350ms, load, cleared" hx-target="#sender-lookup">
+              <button type="button" x-show="mobile" x-cloak @click="mobile = ''; $nextTick(() => { htmx.trigger('#id_sender_mobile', 'cleared'); $el.previousElementSibling.focus() })"
+                      class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-300 hover:text-slate-500" aria-label="Clear mobile">{% icon "x-circle" "size-[18px]" %}</button>
+            </div>
+            {% for e in form.sender_mobile.errors %}<p class="mt-1 text-xs font-medium text-rose-600">{{ e }}</p>{% endfor %}
+          </div>
+          {% include "components/icon_field.html" with field=form.sender_type icon="user-group" %}
+          {% include "components/icon_field.html" with field=form.sender_city icon="map-pin" %}
+          {# "Yesterday": one tap for a box that came in the day before. #}
+          <div class="relative">
+            <button type="button" class="absolute right-0 top-0 z-10 rounded-md px-1.5 text-xs font-semibold text-forest-700 hover:bg-forest-50"
+                    @click="const d = document.getElementById('{{ form.received_date.auto_id }}'); d.value = '{{ yesterday|date:'Y-m-d' }}'; d.dispatchEvent(new Event('input', { bubbles: true })); d.dispatchEvent(new Event('change', { bubbles: true }))">{% icon "calendar" "size-3.5 inline" %} Yesterday</button>
+          {% include "components/icon_field.html" with field=form.received_date icon="calendar" %}
+          </div>
+          {% include "components/icon_field.html" with field=form.courier icon="truck" %}
+          {% include "components/icon_field.html" with field=form.docket_lr_no icon="document-text" %}
+          {% include "components/icon_field.html" with field=form.no_of_boxes icon="archive-box" %}
+          {% include "components/icon_field.html" with field=form.remarks icon="pencil-square" cls="sm:col-span-2" %}
+        </div>
+      </div>
+      <aside id="sender-lookup" class="min-w-0 self-start lg:border-l lg:border-slate-100 lg:pl-5">
+        {% include "service/partials/sender_lookup_empty.html" %}
+      </aside>
+    </div>
+  </section>
+
+  {# ---------- 2. Fans in the box ---------- #}
+  <section class="card px-5 py-3.5" x-data="formset()" @draft-rows.window="ensureRows($event.detail)">
+    <div class="mb-2 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-4">
+        <span class="section-tile">{% icon "fan" "size-6" %}</span>
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">2. Fans in the box</h2>
+          <p class="text-xs font-normal text-slate-500">Add each fan inside this box.</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2.5">
+        {% comment %}Leaves one row: a box with no fans in it is not an inward.{% endcomment %}
+        <button type="button" @click="removeAll()"
+                class="btn btn-sm bg-white text-rose-600 ring-1 ring-inset ring-rose-200 hover:bg-rose-50"
+                title="Remove every fan row but the first">{% icon "trash" "size-4" %} Remove all</button>
+      </div>
+    </div>
+    {# Management form written out so Alpine can bump TOTAL_FORMS when rows are added. #}
+    <input type="hidden" name="jobs-TOTAL_FORMS" value="{{ formset.total_form_count }}" x-ref="total">
+    <input type="hidden" name="jobs-INITIAL_FORMS" value="0">
+    <input type="hidden" name="jobs-MIN_NUM_FORMS" value="1">
+    <input type="hidden" name="jobs-MAX_NUM_FORMS" value="1000">
+    <div x-ref="rows" class="row-counter divide-y divide-slate-100">
+      {% for f in formset %}{% include "service/partials/inward_row.html" %}{% endfor %}
+    </div>
+    <template x-ref="template">{% with f=formset.empty_form %}{% include "service/partials/inward_row.html" %}{% endwith %}</template>
+    <div class="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+      <button type="button" class="btn border border-dashed border-forest-200 bg-forest-50/60 text-forest-800 hover:bg-forest-50" @click="addRow()">{% icon "plus" "size-4" %} Add another fan</button>
+      <div class="flex flex-wrap items-center gap-3">
+        <span x-show="savedAt" x-cloak class="text-xs text-muted" x-text="'Draft saved ' + savedAt"></span>
+        <a href="{% url 'service:desk' %}" class="btn btn-secondary">Cancel</a>
+        <button type="button" class="btn btn-secondary" @click="saveNow()">{% icon "document-text" "size-4" %} Save as draft</button>
+        <button type="submit" class="btn btn-primary btn-lg px-8 shadow-lift">{% icon "check" "size-5" %} Save inward</button>
+      </div>
+    </div>
+  </section>
+</form>
+</div>
+{% endblock %}

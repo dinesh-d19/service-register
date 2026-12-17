@@ -1,0 +1,6 @@
+{% extends "layouts/app.html" %}
+{% block title %}Not allowed{% endblock %}
+{% block content %}
+<div class="card">{% include "components/empty.html" with icon_name="hand-raised" title="You don't have access to this page" text="Your role doesn't include this screen. Ask an administrator if you need it." %}
+<div class="pb-8 text-center"><a href="/" class="btn btn-secondary">Go to my home page</a></div></div>
+{% endblock %}

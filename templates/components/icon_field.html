@@ -1,0 +1,13 @@
+{% load ui %}
+{% comment %}A form field with an icon inside the input, e.g.
+  {% include "components/icon_field.html" with field=form.sender_name icon="user" %}{% endcomment %}
+<div class="{{ cls }}">
+  <label for="{{ field.auto_id }}" class="label">{{ field.label }}{% if field.field.required %}<span class="text-rose-500"> *</span>{% endif %}</label>
+  <div class="relative">
+    <span class="pointer-events-none absolute left-3.5 top-[13px] z-10 text-slate-400">{% icon icon "size-[18px]" %}</span>
+    {{ field|pad_icon }}
+  </div>
+  {% if field.help_text %}<p class="mt-1 text-xs text-muted">{{ field.help_text }}</p>{% endif %}
+  {% for error in field.errors %}<p class="mt-1 text-xs font-medium text-rose-600">{{ error }}</p>{% endfor %}
+  {{ after }}
+</div>

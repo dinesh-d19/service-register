@@ -1,0 +1,230 @@
+{% extends "service/pdf/_base.html" %}
+{% load ui %}
+{% comment %}Job sheet — the one job document (card.pdf, /print/, an inward's cards): two identical A5
+copies side by side on one A4 landscape page (top line: compact logo | "SERVICE JOB SHEET" centred;
+then Customer beside the JOB NO. box; Fan / Product full width in two columns; no copy labels),
+a dashed cut line down the middle and a 12 mm binder margin on the left of each copy.
+documents.job_cards_response renders it at fit levels "" → "compact" → "tight" until it is one
+page; "tight" also clips long text to `clip` characters and lists at most `max_parts` parts.
+Company lines come from settings.COMPANY (top right, when set). Empty fields are left out. Top to
+bottom: logo | title; customer | JOB NO. box; received product details (model, accessories, condition
+when noted | inward courier, docket, purchase), notes (only when an issue or inward note was recorded),
+spares (+ the one billing / waiver note), diagnosis, billing/payment, dispatch details (only once
+dispatched) — stacked with no gap. Dates carry a short time ("22 Sep 2026, 14:30", the date_time
+tag). No printed-by stamp. Typed-in text (names, accessories, condition, issue, findings, work
+done, parts, couriers) starts with a capital letter: "full fan" prints "Full fan" (capfirst).{% endcomment %}
+{% block page_size %}A4 landscape{% endblock %}
+{% block page_margin %}0{% endblock %}
+{% block style %}
+  /* No page footer: no margin on this sheet, and no printed-by line. */
+  @page { @bottom-left { content: none; } @bottom-right { content: none; } }
+  body { font-size: 7pt; color: #475569; }
+  .pair { display: flex; width: 297mm; height: 209.5mm; position: relative; }
+  .copy { width: 148.5mm; height: 209.5mm; padding: 7mm 7mm 5mm 12mm; position: relative;
+    display: flex; flex-direction: column; }
+  .copy + .copy { border-left: 1.2pt dashed #94a3b8; }
+  .cut { position: absolute; left: 148.5mm; top: 50%; transform: translate(-50%, -50%) rotate(-90deg);
+    background: #fff; padding: 0 5pt; font: 600 6pt "DejaVu Sans", sans-serif; letter-spacing: .12em;
+    color: #94a3b8; white-space: nowrap; }
+  .head { display: flex; justify-content: space-between; align-items: stretch; gap: 5pt;
+    border: 0; padding: 0; margin-bottom: 5pt; }
+  .head .custbox { flex: 1; margin-bottom: 0; }
+  /* Fan / Product in two columns: a plain 2-cell table (WeasyPrint sizes grid/flex boxes
+     with tables inside unreliably). */
+  .fancols { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .fancols > tbody > tr > td, .fancols > tr > td { width: 50%; padding: 0; border: 0; vertical-align: top; }
+  .fancols > tbody > tr > td + td, .fancols > tr > td + td { padding-left: 12pt; }
+  .fancols .rows td.k2 { width: 62pt; }
+  /* A label that wraps to two lines ("Accessories Received") keeps its value centred beside it. */
+  .fancols .rows td { vertical-align: middle; }
+  .brand { display: block; }
+  /* Top line: logo | title centred on the copy (equal side columns keep it centred). */
+  .topline { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10pt;
+    margin-bottom: 7pt; }
+  /* justify-self: start — a grid item stretches to its column by default, which squashed
+     the logo sideways. Natural proportions, compact. */
+  .topline img { height: 19pt; width: auto; justify-self: start; display: block; }
+  .topline .co { justify-self: end; text-align: right; margin: 0; }
+  .sheet-title { font-size: 11pt; font-weight: 700; letter-spacing: .18em; text-transform: uppercase;
+    color: #0f172a; white-space: nowrap; }
+  .co { margin-top: 2pt; font-size: 6.2pt; line-height: 1.4; color: #64748b; }
+  .co b { display: inline; font-size: 6.5pt; color: #0f172a; }
+  .jobbox { border: 1px solid #cbd5e1; width: 178pt; }
+  .jobbox .t { background: #0f172a; color: #fff; padding: 3.5pt 6pt; }
+  .jobbox .t b { display: block; font-size: 9pt; letter-spacing: .01em; }
+  .jobbox .t span { font-size: 6.5pt; color: #cbd5e1; }
+  .jobbox table { border-collapse: collapse; width: 100%; }
+  .jobbox td { border: 0; border-top: 1px solid #e2e8f0; padding: 1.6pt 6pt; font-size: 6.8pt; color: #0f172a; }
+  .jobbox td.k3 { color: #64748b; width: 44%; }
+  .copytag { position: absolute; top: 3mm; right: 7mm; font-size: 5.8pt; font-weight: 700; letter-spacing: .14em;
+    text-transform: uppercase; color: #94a3b8; }
+  .full { font-size: 6pt; color: #94a3b8; }
+  .sec { border: 1px solid #cbd5e1; margin-bottom: 5pt; page-break-inside: avoid; }
+  .sec h3 { bookmark-level: none; margin: 0; background: #f1f5f9; border-bottom: 1px solid #cbd5e1; padding: 2pt 6pt;
+    font-size: 7.4pt; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: #0f172a; }
+  .sec .body { padding: 3.5pt 6pt; }
+  .two { display: flex; gap: 5pt; margin-bottom: 5pt; }
+  .two > .sec { flex: 1; margin-bottom: 0; }
+  .rows { width: 100%; border-collapse: collapse; }
+  .rows td { border: 0; padding: 1.2pt 0; vertical-align: top; }
+  .rows td.k2 { width: 36%; color: #475569; padding-right: 4pt; }
+  .val { font-size: 7.6pt; font-weight: 600; color: #0f172a; }
+  .note { white-space: pre-line; color: #0f172a; }
+  .muted { color: #64748b; }
+  .parts { width: 100%; border-collapse: collapse; }
+  .parts th { background: #334155; color: #fff; font-size: 6.4pt; font-weight: 600; text-transform: none;
+    letter-spacing: 0; padding: 2.5pt 5pt; border: 0; text-align: left; }
+  .parts td { border: 0; border-top: 1px solid #cbd5e1; padding: 2.5pt 5pt; color: #0f172a; }
+  .parts .num { text-align: right; }
+  .pay { display: flex; border: 1px solid #cbd5e1; margin-bottom: 5pt; page-break-inside: avoid; }
+  .pay > div { flex: 1; padding: 2.5pt 5pt; border-left: 1px solid #e2e8f0; color: #0f172a; }
+  .pay > div:first-child { border-left: 0; background: #f1f5f9; flex: 0 0 auto; font-weight: 700; display: flex; align-items: center; }
+  .pay .k { display: block; font-size: 6pt; color: #64748b; text-transform: uppercase; letter-spacing: .04em; }
+  .pay .v { font-size: 7.6pt; font-weight: 600; margin-top: 0; }
+  /* Fit levels: tighter spacing, then smaller type. */
+  .compact .sec, .compact .two, .compact .pay { margin-bottom: 4pt; }
+  .compact .sec .body { padding: 2.5pt 5pt; }
+  .tight { font-size: 6.4pt; }
+  .tight .val { font-size: 7pt; }
+  .tight .sec, .tight .two, .tight .pay { margin-bottom: 3pt; }
+  .tight .sec .body { padding: 2pt 5pt; }
+  .tight .parts td { padding: 1.6pt 5pt; }
+{% endblock %}
+{% block body %}
+<div class="pair {{ fit }}">
+{% for copy in copies %}
+<div class="copy">
+
+  {# ---------- Header: logo + company | job box ---------- #}
+  {# Top line: logo on the left, the title centred on the copy, company details (if set) right. #}
+  <div class="topline">
+    <img src="{{ wordmark_url }}" alt="Acme — Luxury Designer Fans, since 2012">
+    <div class="sheet-title">Service Job Sheet</div>
+    <div class="co">{% if company.address %}{{ company.address|linebreaksbr }}<br>{% endif %}{% if company.phone or company.email %}{% if company.phone %}Tel: {{ company.phone }}{% endif %}{% if company.phone and company.email %} | {% endif %}{{ company.email }}<br>{% endif %}{{ company.website }}</div>
+  </div>
+  {# Next line: Customer (left) beside the JOB NO. box (right), the same height. #}
+  <div class="head">
+    <div class="sec custbox"><h3>Customer</h3><div class="body"><table class="rows">
+      <tr><td class="k2">Name</td><td class="val">{{ inward.sender_name|capfirst }} <span class="muted" style="font-weight:400">({{ inward.get_sender_type_display }})</span></td></tr>
+      <tr><td class="k2">Mobile</td><td class="val">{{ inward.sender_mobile }}</td></tr>
+      {% if sender.address or inward.sender_city %}<tr><td class="k2">City / Address</td><td class="note">{% if sender.address %}{{ sender.address|capfirst|truncatechars:clip }}{% else %}{{ inward.sender_city|capfirst }}{% endif %}</td></tr>{% endif %}
+    </table></div></div>
+    <div class="jobbox">
+      <div class="t"><b>JOB NO. {{ job.display_no }}</b></div>
+      <table>
+        {# When the inward was entered in the app (15 Oct 2026); the received date is below. #}
+        <tr><td class="k3">Inward Date</td><td>{% date_time inward.created_at %}</td></tr>
+        {% if inward.created_by %}<tr><td class="k3">Received By</td><td>{{ inward.created_by }}</td></tr>{% endif %}
+        {% if technician %}<tr><td class="k3">Technician</td><td>{{ technician }}</td></tr>{% endif %}
+        <tr><td class="k3">Warranty Status</td><td>{% if job.billing == "partial" or job.billing == "waived" %}{{ job.get_billing_display }}{% else %}{{ job.get_warranty_status_display }}{% endif %}</td></tr>
+        <tr><td class="k3">Status</td><td>{{ job.get_current_status_display }}{% if job.priority == "urgent" %} · Urgent{% endif %}</td></tr>
+      </table>
+    </div>
+  </div>
+
+  {# ---------- Received product details: full width, two columns ---------- #}
+  <div class="sec"><h3>Received product details</h3><div class="body"><table class="fancols"><tr><td>
+    <table class="rows">
+      <tr><td class="k2">Model Name</td><td class="val">{{ job.product }}{% if job.sweep_size %} · {{ job.sweep_size }}{% endif %}</td></tr>
+      {% if job.accessories_received %}<tr><td class="k2">Accessories Received</td><td class="note">{{ job.accessories_received|capfirst|truncatechars:clip }}</td></tr>{% endif %}
+      {# "✓ Good", or just the defects note when not good (JobUnit.condition_text). #}
+      {% if job.condition_text %}<tr><td class="k2">Condition</td><td class="note">{{ job.condition_text|capfirst|truncatechars:clip }}</td></tr>{% endif %}
+    </table>
+    </td><td>
+    <table class="rows">
+      {# The day the box arrived (as entered on the inward form). #}
+      <tr><td class="k2">Received Date</td><td class="note">{{ inward.received_date|date:"d M Y" }}</td></tr>
+      {% if inward.courier %}<tr><td class="k2">Courier Name</td><td class="note">{{ inward.courier|capfirst }}</td></tr>{% endif %}
+      {% if inward.docket_lr_no %}<tr><td class="k2">Docket / LR No.</td><td class="note">{{ inward.docket_lr_no }}</td></tr>{% endif %}
+      {# Invoice no. and purchase date on two lines (15 Oct 2026), each only when recorded. #}
+      {% if job.purchase_invoice_ref %}<tr><td class="k2">Inv. No.</td><td class="note">{{ job.purchase_invoice_ref }}</td></tr>{% endif %}
+      {% if job.purchase_date %}<tr><td class="k2">Purchase Date</td><td class="note">{{ job.purchase_date|date:"d M Y" }}</td></tr>{% endif %}
+    </table>
+  </td></tr></table></div></div>
+
+  {# ---------- Reported issue & notes: only when something was recorded ---------- #}
+  {% if job.has_reported_issue or inward.remarks %}
+  <div class="sec"><h3>Job Notes &amp; Reported Issue</h3><div class="body note">{% if job.has_reported_issue %}{{ job.reported_issue|capfirst|truncatechars:clip }}{% endif %}{% if inward.remarks %}{% if job.has_reported_issue %}
+{% endif %}<span class="muted">{{ inward.remarks|capfirst|truncatechars:clip }}</span>{% endif %}</div></div>
+  {% endif %}
+
+  {% comment %}Spares — or, for an unrepairable fan being replaced (19 Oct 2026), the replacement
+  item: the part(s) requested, or one row for the entire fan.{% endcomment %}
+  <div class="sec"><h3>{% if replacing %}Replacement Item Required / Issued{% else %}Spares Required / Issued{% endif %}</h3>
+    {% if lines or fan_item %}
+    <table class="parts">
+      <thead><tr><th style="width:50%">{% if replacing %}Item{% else %}Part{% endif %}</th><th class="num" style="width:16%">Qty</th><th style="width:34%">Billing</th></tr></thead>
+      <tbody>
+      {% if fan_item %}<tr>
+        <td><b>{{ fan_item }}</b></td>
+        <td class="num">1 <span class="muted">{% if job.replacement_issued_at %}iss.{% else %}req.{% endif %}</span></td>
+        <td>Replacement</td>
+      </tr>{% endif %}
+      {% for l in lines|slice:max_parts_slice %}<tr>
+        <td><b>{{ l.spare.spare_name|capfirst }}</b></td>
+        <td class="num">{% if l.qty_issued %}{{ l.qty_issued|qty }} <span class="muted">iss.</span>{% else %}{{ l.qty_required|qty }} <span class="muted">req.</span>{% endif %}</td>
+        <td>{% line_billing l job %}</td>
+      </tr>{% endfor %}
+      {% if more_parts > 0 %}<tr><td colspan="3" class="muted">+ {{ more_parts }} more part{{ more_parts|pluralize }} — see the spares receipt.</td></tr>{% endif %}
+      </tbody>
+    </table>
+    {% comment %}Summary: what's charged, and the one place the billing note / waiver is printed.
+    Chargeable fan: parts given free are a waiver ("Waived off" / "Part waived", with who
+    approved it), never "Covered (FOC)". In-warranty fan: covered, or a partial charge.{% endcomment %}
+    {% if spares_charge or job.billing_reason %}<div class="body" style="border-top:1px solid #cbd5e1">
+      {% if spares_charge %}<b>Chargeable parts total: {{ spares_charge|inr }}</b>{% endif %}
+      {% if job.billing_reason %}{% if spares_charge %}<br>{% endif %}{% if job.is_chargeable %}{% if job.billing == "waived" %}Waived off{% else %}Part waived{% endif %}{% if job.waived_by %} (approved by {{ job.waived_by }}){% endif %}: {% elif job.billing == "partial" %}Partial charge: {% endif %}{{ job.billing_reason|capfirst }}{% endif %}
+    </div>{% endif %}
+    {% else %}<div class="body muted">{% if replacing %}No replacement item recorded.{% else %}No spares requested.{% endif %}</div>{% endif %}
+  </div>
+
+  {# ---------- Diagnosis & work completed ---------- #}
+  <div class="sec"><h3>Diagnosis &amp; Work Completed</h3><div class="body">
+    {% if diagnosis %}
+    <table class="rows">
+      <tr><td class="k2">Findings</td><td class="note">{{ diagnosis.fault_description|capfirst|truncatechars:clip|default:"—" }}</td></tr>
+      <tr><td class="k2">Result</td><td class="note">{{ diagnosis.get_outcome_display }} <span class="muted">· {{ diagnosis.technician }}, {% date_time diagnosis.diagnosed_at %}</span></td></tr>
+      {# Repaired: the technician's notes, or "Fan tested and working fine" when left blank. #}
+      {% if job.repair_completed_at %}<tr><td class="k2">Work completed</td><td class="note">{% if job.work_done.strip %}{{ job.work_done|capfirst|truncatechars:clip }}{% else %}Fan tested and working fine{% endif %} <span class="muted">({% date_time job.repair_completed_at %})</span></td></tr>
+      {% elif job.work_done %}<tr><td class="k2">Work completed</td><td class="note">{{ job.work_done|capfirst|truncatechars:clip }}</td></tr>{% endif %}
+      {# Unrepairable fan replaced from the store (15 Oct 2026). #}
+      {% if job.replacement_issued_at and job.replaces_part %}<tr><td class="k2">Replacement</td><td class="note">Replacement part: {{ job.replacement_part_name }} <span class="muted">({% date_time job.replacement_issued_at %})</span></td></tr>{% elif job.replacement_product %}<tr><td class="k2">Replacement</td><td class="note">Replaced with {{ job.replacement_product }} <span class="muted">({% date_time job.replacement_issued_at %})</span></td></tr>{% endif %}
+    </table>
+    {% else %}<span class="muted">Not diagnosed yet.</span><div style="height:22pt"></div>{% endif %}
+  </div></div>
+
+  {# ---------- Payment & billing ---------- #}
+  {% for p in payments %}
+  <div class="pay">
+    <div>Payment{% if payments|length > 1 %} {{ forloop.counter }}{% endif %}</div>
+    <div><span class="k">Amount Paid</span><span class="v">{{ p.amount|inr }}</span></div>
+    <div><span class="k">Method</span><span class="v">{{ p.get_mode_display }}{% if p.reference_no %} · {{ p.reference_no }}{% endif %}</span></div>
+    <div><span class="k">Date</span><span class="v">{{ p.received_on|date:"d M Y" }}</span></div>
+    {% if p.recorded_by %}<div><span class="k">Received By</span><span class="v">{{ p.recorded_by }}</span></div>{% endif %}
+  </div>
+  {% empty %}
+  {# One line, no repeat of the waiver note (that is printed under the spares). #}
+  <div class="pay">
+    <div>Billing</div>
+    <div class="v">{% if job.is_chargeable %}{% if job.billing == "waived" %}Chargeable — waived off, no charge{% elif spares_charge %}Chargeable — {{ spares_charge|inr }} not received yet{% else %}Chargeable{% endif %}{% elif job.billing == "partial" %}In warranty — partial charge not received yet{% else %}In warranty — covered (FOC), no charge{% endif %}</div>
+  </div>
+  {% endfor %}
+
+  {# ---------- Dispatch & delivery: straight after billing, once logistics has dispatched it ---------- #}
+  {% if dispatch %}
+  <div class="sec"><h3>Dispatch &amp; Delivery Details</h3>
+    <table class="parts dispatch">
+      <thead><tr><th style="width:28%">Dispatch Date</th><th style="width:36%">Courier / Transport</th><th style="width:36%">Docket / LR No.</th></tr></thead>
+      <tbody><tr>
+        <td>{% date_time dispatch.dispatch_date dispatch.created_at %}</td>
+        <td>{{ dispatch.courier|default:"Hand delivery"|capfirst }}</td>
+        <td>{{ dispatch.docket_lr_no|default:"—" }}</td>
+      </tr></tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>
+{% endfor %}
+<div class="cut">✂ CUT HERE / TEAR LINE ✂</div>
+</div>
+{% endblock %}

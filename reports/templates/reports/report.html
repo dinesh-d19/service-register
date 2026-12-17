@@ -1,0 +1,48 @@
+{% extends "layouts/app.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<a href="{% url 'service:dashboard' %}" class="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-slate-700">{% icon "chevron-left" "size-4" %} Dashboard</a>
+<div class="mb-7 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <p class="page-eyebrow">{{ description }}</p>
+    <h1 class="page-title mt-1">{{ title }}</h1>
+  </div>
+  <div class="flex flex-wrap items-end gap-2">
+    {% if dated %}
+    <form class="flex items-end gap-2" method="get">
+      <label><span class="label">From</span><input type="date" name="from" value="{{ date_from|date:'Y-m-d' }}" class="field py-2"></label>
+      <label><span class="label">To</span><input type="date" name="to" value="{{ date_to|date:'Y-m-d' }}" class="field py-2"></label>
+      <button class="btn btn-secondary">Apply</button>
+    </form>
+    {% endif %}
+    <a href="?{% if dated %}from={{ date_from|date:'Y-m-d' }}&to={{ date_to|date:'Y-m-d' }}&{% endif %}format=xlsx" class="btn btn-primary">{% icon "arrow-down-tray" "size-4" %} Excel</a>
+  </div>
+</div>
+
+{% if report.summary %}
+<div class="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+  {% for label, value in report.summary %}
+  <div class="card p-4"><p class="text-xs font-medium text-muted">{{ label }}</p><p class="mt-1 text-2xl font-semibold tabular-nums">{% if label == "Value consumed" %}{{ value|inr }}{% else %}{{ value }}{% endif %}</p></div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="card overflow-hidden">
+  <div class="overflow-x-auto">
+    <table class="table">
+      <thead><tr>{% for c in report.columns %}<th class="{% if forloop.counter0 in report.numeric %}text-right{% endif %}">{{ c }}</th>{% endfor %}</tr></thead>
+      <tbody class="divide-y divide-slate-100">
+        {% for row in report.rows %}
+        <tr class="{% if row.0 == 'Total' %}bg-slate-50 font-semibold{% endif %}">
+          {% for v in row %}
+          <td class="{% if forloop.counter0 in report.numeric %}text-right tabular-nums{% endif %} {% if forloop.first %}font-medium text-slate-900 whitespace-nowrap{% endif %}">{% if v == 0 and forloop.counter0 in report.numeric %}<span class="text-slate-300">0</span>{% else %}{{ v|default_if_none:"—" }}{% endif %}</td>
+          {% endfor %}
+        </tr>
+        {% empty %}
+        <tr><td colspan="{{ report.columns|length }}">{% include "components/empty.html" with icon_name="chart-bar" title="Nothing to show for this period" %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

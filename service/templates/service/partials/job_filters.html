@@ -1,0 +1,29 @@
+{% load ui %}
+{% comment %}Search / status (open, all, completed, dispatched) / Excel for the job table. Sits above the desk's
+job table. `action` is the URL the table reloads from; `sort` carries the column sort.{% endcomment %}
+<form id="filters" class="mb-4" x-data="{ more: {{ active_filters|yesno:'true,false' }} }"
+      hx-get="{{ action }}" hx-target="#job-results" hx-push-url="true"
+      hx-trigger="input changed delay:350ms from:input[name=q], change">
+  <input type="hidden" name="step" value="{{ form.step.value|default:'' }}">
+  {# The stage comes from the desk's stage cards; there is no stage dropdown. #}
+  <input type="hidden" name="stage" value="{{ form.stage.value|default:'' }}">
+  <input type="hidden" name="sort" id="sort-input" value="{{ sort }}">
+  <input type="hidden" name="per" id="per-input" value="{{ per }}">
+  <div class="flex flex-wrap gap-2">
+    <label class="relative min-w-48 flex-1">
+      <span class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-slate-400">{% icon "magnifying-glass" "size-4" %}</span>
+      <input type="search" name="q" value="{{ form.q.value|default:'' }}" placeholder="{{ form.fields.q.widget.attrs.placeholder }}" class="pill-search">
+    </label>
+    <div class="w-44 [&_select]:rounded-full [&_select]:bg-white">{{ form.status }}</div>
+    <button type="button" class="btn btn-secondary" @click="more = !more">{% icon "funnel" "size-4" %} Filters{% if active_filters %} <span class="rounded-full bg-brand-600 px-1.5 text-[11px] text-white">{{ active_filters }}</span>{% endif %}</button>
+    <a href="{% url 'service:job_export' %}?{{ request.GET.urlencode }}" class="btn btn-secondary">{% icon "arrow-down-tray" "size-4" %} Excel</a>
+  </div>
+  <div x-show="more" x-cloak class="card mt-3 grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 lg:grid-cols-6">
+    {{ form.warranty.as_field_group }}
+    {{ form.sender_type.as_field_group }}
+    {{ form.ageing.as_field_group }}
+    {{ form.date_from.as_field_group }}
+    {{ form.date_to.as_field_group }}
+    <div class="col-span-full flex justify-end"><a href="{{ action }}" class="text-sm font-medium text-muted hover:text-slate-700">Clear all filters</a></div>
+  </div>
+</form>

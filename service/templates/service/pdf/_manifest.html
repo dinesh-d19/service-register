@@ -1,0 +1,29 @@
+{% extends "service/pdf/_base.html" %}
+{% comment %}The store's printed manifests (Packing, Spares to the workshop, Replacements): A4
+portrait, black and white for any printer — the logo and title, a strip of facts, then one
+bordered table. A sheet adds its own column widths in block columns.{% endcomment %}
+{% block page_size %}A4 portrait{% endblock %}
+{% block page_margin %}10mm 10mm 14mm{% endblock %}
+{% block style %}
+  .mhead { display: flex; align-items: center; justify-content: space-between; gap: 10pt;
+    border-bottom: 1.5pt solid #000; padding-bottom: 6pt; margin-bottom: 8pt; }
+  .mhead img { height: 20pt; width: auto; }
+  .mhead .title { flex: 1; text-align: center; font-size: 10.5pt; font-weight: 700; letter-spacing: .12em;
+    text-transform: uppercase; color: #000; }
+  .meta { display: flex; border: 1pt solid #000; margin-bottom: 8pt; }
+  .meta > div { flex: 1; padding: 4pt 7pt; border-left: 0.75pt solid #000; }
+  .meta > div:first-child { border-left: 0; }
+  .meta .k { color: #333; font-size: 6.5pt; }
+  .meta .v { font-size: 9.5pt; font-weight: 600; color: #000; }
+  table.list { border: 1pt solid #000; table-layout: fixed; }
+  table.list th { color: #000; background: #eee; border: 0.75pt solid #000; font-size: 6.8pt; padding: 4pt 4pt; }
+  table.list td { border: 0.75pt solid #555; color: #000; padding: 4.5pt 4pt; font-size: 8pt; overflow-wrap: anywhere; vertical-align: top; }
+  table.list tr, table.list tbody { page-break-inside: avoid; }
+  .sl { width: 6%; text-align: center; }
+  .job { font-weight: 700; }
+  .qty { width: 7%; text-align: center; font-variant-numeric: tabular-nums; }
+  .muted { color: #444; font-size: 7pt; font-weight: 400; }
+  .none { padding: 14pt; text-align: center; color: #333; border: 1pt solid #000; }
+  .sign div { border-top-color: #000; color: #000; }
+  {% block columns %}{% endblock %}
+{% endblock %}

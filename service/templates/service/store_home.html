@@ -1,0 +1,169 @@
+{% extends "layouts/app.html" %}
+{% block title %}Spare issue{% endblock %}
+{% block fit %}fit-screen{% endblock %}
+{% block width %}max-w-[1600px]{% endblock %}
+{% comment %}Store › Spare issue. Store staff work this page on a phone: the menu button opens the
+drawer with the store's two pages (Spare issue, Packing — 15 Oct 2026); no search button and no
+bottom tab bar; a greeting instead of a title.{% endcomment %}
+{% block search_button %}{% endblock %}
+{% block bottom_nav %}{% endblock %}
+{% block main_padding %}pb-6 pt-4 md:pb-8 md:pt-6{% endblock %}
+{% block content %}
+<div class="fit-fill" x-data data-default-tab="issue">
+  <div class="mb-4">
+    {# Phones: a greeting for the store person; larger screens: the page name. #}
+    <h1 class="page-title md:hidden">Hi {{ request.user.first_name|default:request.user.username|capfirst }}</h1>
+    <h1 class="page-title hidden md:block">Spare issue</h1>
+  </div>
+  {% include "service/partials/store_switch.html" %}
+
+  {% comment %}The four lists (To issue, Issued, On hold, Returns): tabs on laptops, the drawer on
+phones (26–27 Oct 2026).{% endcomment %}
+  {% include "service/partials/store_tabs.html" %}
+
+  {# ---------- To issue: approved by the desk ---------- #}
+  {% comment %}Replacement requests (unrepairable fans) first, then the approved spares requests,
+  as compact cards side by side — as many as fit: 1 on phones, 2, then 3 (27 Oct 2026; the
+  columns follow the list's own width, so a collapsed menu makes room too).{% endcomment %}
+  <section x-show="$store.pageTab.tab === 'issue'" class="@container fit-scroll lg:-mx-1 lg:px-1 lg:pb-1">
+    <div class="grid grid-cols-1 gap-3 @3xl:grid-cols-2 @6xl:grid-cols-3">
+    {% for job in replacements %}{% include "service/partials/store_replacement_card.html" %}{% endfor %}
+    {% for r in to_issue %}
+    {% include "service/partials/store_card.html" with mode="issue" %}
+    {% endfor %}
+    {% if not replacements and not to_issue %}<div class="col-span-full">{% include "service/partials/store_empty.html" with text="No approved requests waiting. Requests appear here only after the desk approves them." %}</div>{% endif %}
+    </div>
+  </section>
+
+  {% comment %}Issued, On hold and Returns: dense tables (one row per receipt / job) — scannable
+  history rather than stacked cards. To issue stays as cards: it is the store's to-do list.{% endcomment %}
+  {# ---------- Issued: every handover, on open and finished jobs, newest first ---------- #}
+  <section x-show="$store.pageTab.tab === 'issued'" x-cloak class="fit-scroll lg:-mx-1 lg:px-1 lg:pb-1">
+    {% if issued %}
+    {% comment %}Phones: one compact, table-like card per handover — Job no., Fan name, Customer
+    name, Spares & qty, Issue date & time — with a download icon (top right) for the spares
+    receipt PDF. The job no. opens the receipt. The table below takes over from sm.{% endcomment %}
+    <ul class="space-y-2.5 sm:hidden">
+      {% for r in issued %}
+      <li class="card relative w-full overflow-hidden">
+        <a href="{% url 'service:receipt_pdf' r.pk %}" target="_blank" class="absolute right-2.5 top-2.5 flex size-8 items-center justify-center rounded-lg text-slate-400 ring-1 ring-slate-200 hover:bg-slate-50 hover:text-slate-700" title="Download receipt PDF" aria-label="Download receipt PDF for {{ r.job_unit.display_no }}">{% icon "arrow-down-tray" "size-4" %}</a>
+        <dl class="grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-1.5 px-4 py-3 text-sm">
+          <dt class="pt-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Job no.</dt>
+          <dd class="pr-10"><a href="{% url 'service:store_receipt' r.pk %}" class="font-bold text-slate-900 hover:text-brand-700">{{ r.job_unit.display_no }}</a></dd>
+          <dt class="pt-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Fan name</dt>
+          <dd class="min-w-0 truncate pr-10 font-semibold text-slate-800">{{ r.job_unit.product }}</dd>
+          <dt class="pt-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Customer name</dt>
+          <dd class="min-w-0 truncate text-slate-700">{{ r.job_unit.inward.sender_name }}</dd>
+          <dt class="pt-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Spares &amp; qty</dt>
+          <dd class="min-w-0 space-y-0.5 text-slate-700">{% for l in r.lines.all %}{% if l.qty_issued %}<span class="flex justify-between gap-2"><span class="truncate">{{ l.spare.spare_name }}</span><span class="shrink-0 font-semibold tabular-nums">× {{ l.qty_issued|qty }}</span></span>{% endif %}{% endfor %}</dd>
+          <dt class="pt-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Issue date &amp; time</dt>
+          <dd class="tabular-nums text-slate-700">{{ r.last_issued_at|date:"d M Y, H:i" }}</dd>
+        </dl>
+      </li>
+      {% endfor %}
+    </ul>
+    <div class="card relative hidden overflow-x-auto sm:block">
+      <table class="w-full min-w-[720px] text-sm">
+        <thead><tr class="border-b border-slate-200/80 bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          <th scope="col" class="py-2.5 pl-4 pr-3">Job · Receipt</th>
+          <th scope="col" class="px-3 py-2.5">Model · Parts</th>
+          <th scope="col" class="px-3 py-2.5">Requested by · Inward</th>
+          <th scope="col" class="px-3 py-2.5">Issued</th>
+          <th scope="col" class="py-2.5 pl-3 pr-4 text-right">Status</th>
+        </tr></thead>
+        <tbody class="divide-y divide-slate-100">
+          {% for r in issued %}
+          <tr class="cursor-pointer align-middle hover:bg-slate-50/70" onclick="location.href='{% url 'service:store_receipt' r.pk %}'">
+            <td class="whitespace-nowrap py-2.5 pl-4 pr-3"><a href="{% url 'service:store_receipt' r.pk %}" class="font-bold text-slate-900 hover:text-brand-700">{{ r.job_unit.display_no }}</a><span class="block text-xs text-muted">{{ r.receipt_no }}</span></td>
+            <td class="px-3 py-2.5"><span class="font-semibold text-slate-800">{{ r.job_unit.product }}</span><span class="block text-xs text-slate-600">{% if r.fan_item %}{{ r.fan_item }}{% endif %}{% for l in r.lines.all %}{% if l.qty_issued %}{{ l.spare.spare_name }} ×{{ l.qty_issued|qty }}{% if not forloop.last %}, {% endif %}{% endif %}{% endfor %}</span></td>
+            <td class="whitespace-nowrap px-3 py-2.5 text-slate-700">{{ r.listed_by_technician.get_full_name|default:r.listed_by_technician.username|default:"—" }}<span class="block text-xs text-muted">{{ r.job_unit.inward.inward_no }}</span></td>
+            <td class="whitespace-nowrap px-3 py-2.5 tabular-nums text-slate-700">{{ r.last_issued_at|date:"d M Y, H:i" }}</td>
+            <td class="whitespace-nowrap py-2.5 pl-3 pr-4 text-right">{% if r.waiting_ack %}<span class="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-blue-700 ring-1 ring-blue-200" title="The workshop confirms once the parts are in hand">Awaiting technician</span>{% else %}<span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200">✓ Issued</span>{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if issued|length == issued_limit %}<p class="py-2 text-center text-xs text-muted">Showing the latest {{ issued_limit }} issues.</p>{% endif %}
+    {% else %}{% include "service/partials/store_empty.html" with text="No parts have been issued yet." %}{% endif %}
+  </section>
+
+  {# ---------- On hold: out of stock ---------- #}
+  <section x-show="$store.pageTab.tab === 'hold'" x-cloak class="fit-scroll lg:-mx-1 lg:px-1 lg:pb-1">
+    {% if on_hold %}
+    {% comment %}Phones: one card per fan — job & model, the parts it waits for and the note,
+    then a full-width "Parts arrived". The table below takes over from sm.{% endcomment %}
+    <ul class="space-y-3 sm:hidden">
+      {% for job in on_hold %}
+      <li class="card w-full overflow-hidden {% if job.priority == 'urgent' %}border-l-4 border-l-rose-500 ring-2 ring-rose-300{% endif %}">
+        <a href="{% url 'service:job_detail' job.pk %}" class="block px-4 pb-3 pt-3.5">
+          {% if job.priority == "urgent" or job.held_from_status == "replacement_requested" %}<p class="mb-1 flex flex-wrap gap-1.5">{% urgent_badge job %}{% if job.held_from_status == "replacement_requested" %}{% replacement_badge job %}{% endif %}</p>{% endif %}
+          <p class="truncate text-sm font-bold text-slate-900">{{ job.display_no }} <span class="text-slate-400">·</span> {{ job.product }}</p>
+          <p class="text-xs text-muted">{{ job.inward.sender_name }} · waiting <span class="font-semibold {{ job.hold_age_days|age_tone }}">{{ job.hold_age_days|days }}</span></p>
+          {% for r in job.receipts.all %}{% for l in r.lines.all %}{% if l.qty_approved %}
+          <p class="mt-2 flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-1.5 text-sm"><span class="min-w-0 truncate font-medium">{{ l.spare.spare_name }}</span><span class="shrink-0 font-bold tabular-nums">× {{ l.qty_approved|qty }}</span></p>
+          {% endif %}{% endfor %}{% endfor %}
+          {% if job.hold_remarks %}<p class="mt-2 rounded-lg bg-yellow-50 px-3 py-1.5 text-xs text-yellow-900">{{ job.hold_remarks }}</p>{% endif %}
+        </a>
+        <div class="border-t border-slate-100 p-3">
+          <button hx-get="{% url 'service:release' job.pk %}" hx-target="#modal" class="btn btn-primary w-full">{% icon "archive-box" "size-5" %} Parts arrived</button>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    <div class="card relative hidden overflow-x-auto sm:block">
+      <table class="w-full min-w-[720px] text-sm">
+        <thead><tr class="border-b border-slate-200/80 bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          <th scope="col" class="py-2.5 pl-4 pr-3">Job · Model</th>
+          <th scope="col" class="px-3 py-2.5">Sender</th>
+          <th scope="col" class="px-3 py-2.5">Waiting for</th>
+          <th scope="col" class="px-3 py-2.5">On hold</th>
+          <th scope="col" class="py-2.5 pl-3 pr-4 text-right"><span class="sr-only">Action</span></th>
+        </tr></thead>
+        <tbody class="divide-y divide-slate-100">
+          {% for job in on_hold %}
+          <tr class="align-middle hover:bg-slate-50/70">
+            <td class="whitespace-nowrap py-2.5 pl-4 pr-3"><a href="{% url 'service:job_detail' job.pk %}" class="font-bold text-slate-900 hover:text-brand-700">{{ job.display_no }}</a> <span class="text-slate-400">·</span> <span class="font-medium text-slate-700">{{ job.product }}</span> {% urgent_badge job %}</td>
+            <td class="whitespace-nowrap px-3 py-2.5 text-slate-600">{{ job.inward.sender_name }}</td>
+            <td class="max-w-64 truncate px-3 py-2.5 text-yellow-900" title="{{ job.hold_remarks }}">{{ job.hold_remarks|default:"—" }}</td>
+            <td class="whitespace-nowrap px-3 py-2.5 text-xs font-semibold {{ job.hold_age_days|age_tone }}">{{ job.hold_age_days|days }}</td>
+            <td class="whitespace-nowrap py-2.5 pl-3 pr-4 text-right"><button hx-get="{% url 'service:release' job.pk %}" hx-target="#modal" class="btn btn-primary btn-sm">{% icon "play-circle" "size-4" %} Parts arrived</button></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}{% include "service/partials/store_empty.html" with text="Nothing is out of stock." %}{% endif %}
+  </section>
+
+  {# ---------- Returns: unused parts handed back ---------- #}
+  <section x-show="$store.pageTab.tab === 'returns'" x-cloak class="fit-scroll lg:-mx-1 lg:px-1 lg:pb-1">
+    {% if returns %}
+    <div class="card relative overflow-x-auto">
+      <table class="w-full min-w-[720px] text-sm">
+        <thead><tr class="border-b border-slate-200/80 bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          <th scope="col" class="py-2.5 pl-4 pr-3">Job · Receipt</th>
+          <th scope="col" class="px-3 py-2.5">Model</th>
+          <th scope="col" class="px-3 py-2.5">Returned parts</th>
+          <th scope="col" class="py-2.5 pl-3 pr-4 text-right"><span class="sr-only">Action</span></th>
+        </tr></thead>
+        <tbody class="divide-y divide-slate-100">
+          {% for r in returns %}
+          <tr class="align-middle hover:bg-slate-50/70">
+            <td class="whitespace-nowrap py-2.5 pl-4 pr-3"><a href="{% url 'service:store_receipt' r.pk %}" class="font-bold text-slate-900 hover:text-brand-700">{{ r.job_unit.display_no }}</a><span class="block text-xs text-muted">{{ r.receipt_no }}</span></td>
+            <td class="whitespace-nowrap px-3 py-2.5 font-medium text-slate-700">{{ r.job_unit.product }}</td>
+            <td class="px-3 py-2.5 text-xs text-slate-700">{% for l in r.lines.all %}{% if l.qty_returned %}{{ l.spare.spare_name }} ×{{ l.qty_returned|qty }}{% if not forloop.last %}, {% endif %}{% endif %}{% endfor %}</td>
+            <td class="whitespace-nowrap py-2.5 pl-3 pr-4 text-right">
+              <form method="post" action="{% url 'service:confirm_returns' r.pk %}">{% csrf_token %}
+                <button class="btn btn-primary btn-sm">{% icon "check" "size-4" %} Received back</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}{% include "service/partials/store_empty.html" with text="No returned parts to receive." %}{% endif %}
+  </section>
+</div>
+{% endblock %}

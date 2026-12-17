@@ -1,0 +1,12 @@
+# Copies the nightly database backup to Google Drive (docker/backup/drive-backup.sh).
+# A user unit for the account that runs the app; installed by install-drive-backup.sh.
+[Unit]
+Description=FZ service: copy the database backup to Google Drive
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/fz-service
+ExecStart=%h/fz-service/docker/backup/drive-backup.sh
+TimeoutStartSec=1800

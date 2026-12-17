@@ -1,0 +1,53 @@
+{% load ui %}
+<div data-row class="grid grid-cols-1 gap-x-4 gap-y-2 py-4 first:pt-1 last:pb-1 lg:grid-cols-[7.5rem_1fr_2.25rem]">
+  {% comment %}Left column: fan number + label. The counter is CSS (.row-counter), so rows
+  renumber themselves when one in the middle is removed.{% endcomment %}
+  <div class="flex items-center justify-between gap-2 lg:items-start lg:justify-start lg:pt-6">
+    <span class="inline-flex items-center gap-3 text-sm font-bold text-slate-900">
+      <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-forest-100 text-sm font-bold text-forest-700" data-row-number></span>
+      {# One flex item, so the gap-3 above does not also split "Fan" from its number. #}
+      <span class="whitespace-nowrap">Fan <span data-row-number></span></span>
+    </span>
+    {% comment %}On narrow screens there is no third column, so it rides here.{% endcomment %}
+    <button type="button" @click="removeRow($el)" class="inline-flex size-8 items-center justify-center rounded-lg text-slate-300 hover:bg-rose-50 hover:text-rose-600 lg:hidden" aria-label="Remove this fan">{% icon "trash" "size-4" %}</button>
+  </div>
+  <div class="min-w-0">
+  <div class="hidden">{{ f.DELETE }}</div>
+  {% if f.non_field_errors %}<p class="mb-2 text-xs text-rose-600">{{ f.non_field_errors }}</p>{% endif %}
+  {% comment %}Up to three lines. 1: model · warranty · accessories. 2: reported issue · physical
+condition (Good / Not good) · the defects note (only when Not good) · priority. 3: invoice no. ·
+purchase date, once a warranty is chosen — in warranty or chargeable (15 Oct 2026); while hidden
+their inputs are disabled so they aren't submitted.{% endcomment %}
+  <div x-data="{ warranty: '', good: true }"
+       x-init="const w = $el.querySelector('select[name$=warranty_status]'); warranty = w ? w.value : ''; const c = $el.querySelector('select[name$=condition_good]'); good = !c || c.value !== 'False'"
+       @change="const n = $event.target.name || ''; if (n.endsWith('warranty_status')) warranty = $event.target.value; if (n.endsWith('condition_good')) good = $event.target.value !== 'False'"
+       class="space-y-3">
+    {# Line 1: model · warranty · accessories (4 / 3 / 5 of 12) #}
+    <div class="grid grid-cols-2 gap-x-4 gap-y-3 lg:grid-cols-12">
+      <div class="col-span-2 lg:col-span-4">{% include "components/icon_field.html" with field=f.product icon="fan" %}</div>
+      <div class="col-span-2 sm:col-span-1 lg:col-span-3">{% include "components/icon_field.html" with field=f.warranty_status icon="shield-check" %}</div>
+      <div class="col-span-2 sm:col-span-1 lg:col-span-5">{% include "components/icon_field.html" with field=f.accessories_received icon="archive-box" %}</div>
+    </div>
+    {# Line 2: issue · condition · (defects note) · priority #}
+    <div class="grid grid-cols-2 gap-x-4 gap-y-3 lg:grid-cols-12">
+      <div class="col-span-2" :class="good ? 'lg:col-span-7' : 'lg:col-span-4'">{% include "components/icon_field.html" with field=f.reported_issue icon="document-text" %}</div>
+      <div class="col-span-2 sm:col-span-1 lg:col-span-3">{% include "components/icon_field.html" with field=f.condition_good icon="eye" %}</div>
+      <div x-show="!good" x-cloak class="col-span-2 sm:col-span-1 lg:col-span-3">{% include "components/icon_field.html" with field=f.physical_condition icon="pencil-square" %}</div>
+      <div class="col-span-2 sm:col-span-1 lg:col-span-2">{% include "components/icon_field.html" with field=f.priority icon="flag" %}</div>
+    </div>
+    {# Line 3: invoice no. (left) · purchase date (right), once a warranty is chosen. #}
+    <fieldset x-show="warranty" x-cloak :disabled="!warranty" class="grid grid-cols-2 gap-x-4 gap-y-3 lg:grid-cols-12">
+      <div class="col-span-2 sm:col-span-1 lg:col-span-4">{% include "components/icon_field.html" with field=f.purchase_invoice_ref icon="document" %}</div>
+      <div class="col-span-2 sm:col-span-1 lg:col-span-4"
+           x-data="{ age: '', calc() { const pd = $el.querySelector('input[type=date]'); const rd = document.querySelector('[name=received_date]'); this.age = calendarAge(pd && pd.value, (rd && rd.value) || new Date().toISOString().slice(0, 10)); } }"
+           x-init="calc()" @input="calc()" @change="calc()" @change.window="if ($event.target.name === 'received_date') calc()">
+        {% include "components/icon_field.html" with field=f.purchase_date icon="calendar" %}
+        <p x-show="age" x-cloak class="mt-1 text-xs font-semibold" :class="age.startsWith('after') ? 'text-rose-600' : 'text-forest-700'" x-text="age.startsWith('after') ? 'Purchase date is ' + age : age + ' old'"></p>
+      </div>
+    </fieldset>
+  </div>
+  </div>
+  <div class="hidden lg:flex lg:items-start lg:justify-end lg:pt-6">
+    <button type="button" @click="removeRow($el)" class="inline-flex size-8 items-center justify-center rounded-lg text-slate-300 transition hover:bg-rose-50 hover:text-rose-600" aria-label="Remove this fan">{% icon "trash" "size-4" %}</button>
+  </div>
+</div>

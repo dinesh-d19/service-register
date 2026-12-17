@@ -1,0 +1,7 @@
+{% extends "layouts/app.html" %}
+{# Same action as a normal page, when opened without HTMX (e.g. in a new tab). #}
+{% block width %}{% if modal_wide %}max-w-2xl{% else %}max-w-xl{% endif %}{% endblock %}
+{% block content %}
+<script>document.body.dataset.modalPage = "1";</script>
+<div class="card rounded-3xl">{% include "components/_modal_form.html" %}</div>
+{% endblock %}

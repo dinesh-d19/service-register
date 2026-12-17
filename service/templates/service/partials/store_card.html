@@ -1,0 +1,32 @@
+{% load ui %}
+{% comment %}An approved spares request as a store task card (the To issue tab). mode: "issue".
+Compact since 27 Oct 2026 — the cards sit 2–3 to a row on laptops; the buttons wrap under each
+other when a card is too narrow for both.{% endcomment %}
+<article class="card flex flex-col overflow-hidden {% if r.job_unit.priority == 'urgent' %}border-l-4 border-l-rose-500 ring-2 ring-rose-300{% endif %}">
+  <a href="{% url 'service:store_receipt' r.pk %}" class="block flex-1 p-4 hover:bg-slate-50/40">
+    <div class="flex items-center justify-between gap-3">
+      <p class="flex items-center gap-2 text-xs font-semibold tracking-wide text-slate-500">{{ r.job_unit.display_no }} {% urgent_badge r.job_unit %}</p>
+      <span class="shrink-0 rounded-full {% if mode == 'issue' %}bg-brand-50 text-brand-700 ring-1 ring-brand-200{% else %}bg-blue-50 text-blue-700{% endif %} px-2.5 py-0.5 text-[11px] font-semibold">{% if mode == "issue" %}approved {{ r.approved_at|ago }}{% else %}issued {{ r.latest_issue.issued_at|ago }}{% endif %}</span>
+    </div>
+    <p class="mt-1 truncate text-[15px] font-bold leading-snug text-slate-900">{{ r.job_unit.product }}</p>
+    <p class="truncate text-sm text-muted">{{ r.job_unit.inward.sender_name }}</p>
+    {% include "service/partials/store_owner_tags.html" with job=r.job_unit tech=r.listed_by_technician %}
+    <ul class="mt-3 space-y-1">
+      {% for l in r.lines.all %}{% if l.qty_approved %}
+      <li class="flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-1.5 ring-1 ring-inset ring-slate-100">
+        <span class="min-w-0"><span class="block truncate text-sm font-semibold">{{ l.spare.spare_name }}</span>
+          {% if l.spare.rack_location %}<span class="block text-xs text-muted">Rack <b class="font-semibold text-slate-700">{{ l.spare.rack_location }}</b></span>{% endif %}</span>
+        <span class="shrink-0 text-sm font-bold tabular-nums text-slate-900">× {{ l.qty_approved|qty }}</span>
+      </li>
+      {% endif %}{% endfor %}
+    </ul>
+  </a>
+  {% if mode == "issue" %}
+  <div class="flex flex-wrap gap-2 border-t border-slate-100 p-3">
+    <form method="post" action="{% url 'service:issue' r.pk %}" class="min-w-fit flex-1">{% csrf_token %}
+      <button class="btn btn-primary w-full whitespace-nowrap px-3 py-3 text-[15px] md:py-2.5 md:text-sm">{% icon "check-circle" "size-5" %} Issue parts</button>
+    </form>
+    <button hx-get="{% url 'service:shortage' r.pk %}" hx-target="#modal" class="btn btn-stock min-w-fit flex-1 whitespace-nowrap px-3 py-3 text-[15px] md:py-2.5 md:text-sm">{% icon "exclamation-triangle" "size-5" %} Out of stock</button>
+  </div>
+  {% endif %}
+</article>

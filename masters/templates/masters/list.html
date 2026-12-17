@@ -1,0 +1,42 @@
+{% extends "layouts/app.html" %}
+{% block title %}{{ master.title }}{% endblock %}
+{% block content %}
+{% if request.user.is_staff %}<a href="{% url 'masters:index' %}" class="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-slate-700">{% icon "chevron-left" "size-4" %} Master data</a>{% endif %}
+<div class="mb-7 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <p class="page-eyebrow">{{ master.description }}</p>
+    <h1 class="page-title mt-1">{{ master.title }}</h1>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    {% if master.importable %}<button type="button" class="btn btn-secondary" onclick="document.getElementById('import-panel').toggleAttribute('hidden')">{% icon "arrow-down-tray" "size-4" %} Import from Excel</button>{% endif %}
+    <a href="{% url 'masters:new' kind %}" class="btn btn-primary">{% icon "plus" "size-4" %} Add {{ master.singular }}</a>
+  </div>
+</div>
+
+{% if master.importable %}
+<form id="import-panel" hidden method="post" action="{% url 'masters:import' kind %}" enctype="multipart/form-data" class="card mb-5 flex flex-wrap items-end gap-3 p-5">
+  {% csrf_token %}
+  <div class="min-w-64 flex-1">
+    <label class="label" for="import-file">Excel file (.xlsx)</label>
+    <input id="import-file" type="file" name="file" accept=".xlsx" required class="block w-full text-sm text-slate-600 file:mr-3 file:rounded-full file:border-0 file:bg-brand-100 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-brand-700 hover:file:bg-brand-200">
+    <p class="mt-1.5 text-xs text-muted">Names are read from the first column (an "ITEM NAME" heading is skipped). Names that already exist are left as they are — nothing is removed.</p>
+  </div>
+  <button class="btn btn-primary">Import</button>
+</form>
+{% endif %}
+<div class="card overflow-hidden">
+  <form class="flex flex-wrap items-center gap-2 border-b border-slate-100 p-3" hx-get="{% url 'masters:list' kind %}" hx-target="#rows" hx-trigger="input changed delay:300ms from:input[name=q], change" hx-push-url="true">
+    <label class="relative min-w-0 flex-1">
+      <span class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-slate-400">{% icon "magnifying-glass" "size-4" %}</span>
+      <input type="search" name="q" value="{{ q }}" placeholder="Search…" class="pill-search">
+    </label>
+    <span class="hidden text-sm text-muted sm:block">{{ page_obj.paginator.count }} shown</span>
+    <select name="show" class="field w-auto rounded-full bg-white py-2.5 pr-9">
+      <option value="active" {% if show == "active" %}selected{% endif %}>Active</option>
+      <option value="inactive" {% if show == "inactive" %}selected{% endif %}>Inactive</option>
+      <option value="all" {% if show == "all" %}selected{% endif %}>All</option>
+    </select>
+  </form>
+  <div id="rows">{% include "masters/partials/rows.html" %}</div>
+</div>
+{% endblock %}

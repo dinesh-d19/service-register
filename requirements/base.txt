@@ -1,0 +1,10 @@
+# Runtime dependencies. Exact versions are locked in constraints.txt
+# (regenerate it with the command in README.md when upgrading).
+Django>=5.2,<5.3            # 5.2 is the LTS line, security fixes until April 2028
+django-simple-history>=3.8,<4
+django-htmx>=1.23,<2
+django-axes>=8.0,<9
+weasyprint>=65
+gunicorn>=23
+openpyxl>=3.1
+pywebpush>=2.5,<3          # browser push notifications (Web Push / VAPID)

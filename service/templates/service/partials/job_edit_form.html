@@ -1,0 +1,48 @@
+{% load ui %}
+{% comment %}"Edit job details" (16 Oct 2026): A. sender and B. inward details belong to the
+inward (shared by every fan in it); C. is this fan.{% endcomment %}
+{% for f in form.parts %}{% if f.non_field_errors %}
+<div class="mb-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700 ring-1 ring-rose-200">{% for e in f.non_field_errors %}<p>{{ e }}</p>{% endfor %}</div>
+{% endif %}{% endfor %}
+{% with i=form.inward j=form.job %}
+{% if fans_in_inward > 1 %}<p class="mb-4 rounded-xl bg-amber-50 px-4 py-2.5 text-sm text-amber-800 ring-1 ring-amber-200">Sections A and B belong to inward {{ i.instance.inward_no }}: changes there apply to all {{ fans_in_inward }} fans in it.</p>{% endif %}
+
+<h3 class="mb-3 text-sm font-bold text-slate-900">A. Customer &amp; sender</h3>
+<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+  {{ i.sender_name.as_field_group }}
+  {{ i.sender_mobile.as_field_group }}
+  {{ i.sender_type.as_field_group }}
+  {{ i.sender_city.as_field_group }}
+</div>
+
+<h3 class="mb-3 mt-6 border-t border-slate-100 pt-5 text-sm font-bold text-slate-900">B. Inward &amp; logistics</h3>
+<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+  <div class="relative">
+    {# "Yesterday": one tap for a box that came in the day before. #}
+    <button type="button" class="absolute right-0 top-0 z-10 rounded-md px-1.5 text-xs font-semibold text-forest-700 hover:bg-forest-50"
+            onclick="const d = document.getElementById('{{ i.received_date.auto_id }}'); d.value = '{{ yesterday|date:'Y-m-d' }}'; d.dispatchEvent(new Event('change', { bubbles: true }))">{% icon "calendar" "size-3.5 inline" %} Yesterday</button>
+    {{ i.received_date.as_field_group }}
+  </div>
+  {{ i.courier.as_field_group }}
+  {{ i.docket_lr_no.as_field_group }}
+  {{ i.no_of_boxes.as_field_group }}
+  {{ i.remarks.as_field_group }}
+</div>
+
+<h3 class="mb-3 mt-6 border-t border-slate-100 pt-5 text-sm font-bold text-slate-900">C. Fan &amp; product</h3>
+<div class="grid grid-cols-1 gap-4 sm:grid-cols-2"
+     x-data="{ good: true }"
+     x-init="good = $el.querySelector('select[name=condition_good]').value !== 'False'"
+     @change="if ($event.target.name === 'condition_good') good = $event.target.value !== 'False'">
+  {{ j.product.as_field_group }}
+  {{ j.sweep_size.as_field_group }}
+  {{ j.warranty_status.as_field_group }}
+  {{ j.priority.as_field_group }}
+  {{ j.purchase_date.as_field_group }}
+  {{ j.purchase_invoice_ref.as_field_group }}
+  {{ j.reported_issue.as_field_group }}
+  <div class="sm:col-span-2">{{ j.accessories_received.as_field_group }}</div>
+  {{ j.condition_good.as_field_group }}
+  <div x-show="!good" x-cloak class="sm:col-span-2">{{ j.physical_condition.as_field_group }}</div>
+</div>
+{% endwith %}

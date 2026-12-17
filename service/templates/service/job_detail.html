@@ -1,0 +1,265 @@
+{% extends "layouts/app.html" %}
+{% block title %}{{ job.display_no }}{% endblock %}
+{% block topbar_actions %}<a href="{% url 'service:job_sheet' job.pk %}" target="_blank" class="icon-btn" title="Print job sheet" aria-label="Print job sheet">{% icon "printer" %}</a>{% endblock %}
+{% block content %}
+{% with inward=job.inward diag=job.diagnoses.all receipts=job.receipts.all estimates=job.estimates.all payments=job.payments.all dlines=job.dispatch_lines.all history=job.status_history.all %}
+
+<a href="{{ back_url }}" class="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-slate-700">{% icon "chevron-left" "size-4" %} Back to {{ back_label }}</a>
+
+{% comment %}Hero: job no. + reference pill + status badges (Job card button on the
+right) / model / sender · phone · city / received date | age. Then the stage's primary action
+with a "More" menu. No overflow-hidden on the card: it would clip the More dropdown.{% endcomment %}
+<div class="card">
+  <div class="flex gap-5 p-5 sm:p-6">
+    <div class="min-w-0 flex-1">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+          <h1 class="text-3xl font-extrabold tracking-tight text-slate-900">{{ job.display_no }}</h1>
+          <span class="flex flex-wrap items-center gap-1.5">
+            {% job_status job %}
+            {% urgent_badge job %}
+            {% billing_badge job %}{% if paid_total %}<span class="chip bg-emerald-50 text-emerald-700">{% icon "check" "size-3" %} Paid {{ paid_total|inr }}</span>{% endif %}
+          </span>
+        </div>
+        <a href="{% url 'service:job_card' job.pk %}" target="_blank" class="btn btn-secondary shrink-0 rounded-xl">{% icon "printer" "size-4" %} Job card</a>
+      </div>
+      <p class="mt-1.5 text-lg font-bold text-slate-900">{{ job.product }}{% if job.sweep_size %} <span class="font-normal text-muted">· {{ job.sweep_size }}</span>{% endif %}</p>
+      <p class="mt-1.5 flex flex-wrap items-center gap-1.5 text-sm text-slate-600">
+        {% icon "map-pin" "size-4 text-slate-400" %}
+        {{ inward.sender_name }} · <a href="tel:{{ inward.sender_mobile }}" class="text-brand-700 hover:underline">{{ inward.sender_mobile }}</a>{% if inward.sender_city %} · {{ inward.sender_city }}{% endif %}
+      </p>
+      {% if job.current_status == "replacement_pending" or job.current_status == "replacement_requested" or job.held_from_status == "replacement_requested" %}
+      {# What the technician asked to replace (16 Oct 2026): the desk approves exactly this. #}
+      <p class="mt-2 inline-flex flex-wrap items-center gap-2 rounded-xl bg-violet-50 px-3 py-2 text-sm text-violet-950 ring-1 ring-violet-200">
+        {% icon "cube" "size-4 text-violet-600" %}<span>Requested item: <b class="font-bold">{{ job.replacement_item }}</b> (Replacement){% if job.replacement_remarks %} <span class="text-violet-800">· “{{ job.replacement_remarks }}”</span>{% endif %}</span>
+      </p>
+      {% endif %}
+      {% comment %}Whose queue it is in (service/queue.py) and its channel; a coordinator can move
+      a teammate's (or a shared) job into their own queue.{% endcomment %}
+      <div class="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-slate-600">
+        <span class="inline-flex items-center gap-1.5">{% icon "user" "size-4 text-slate-400" %} Coordinator: <b class="font-semibold text-slate-800">{% if job.assigned_coordinator %}{{ job.assigned_coordinator.get_full_name|default:job.assigned_coordinator.username }}{% else %}Shared{% endif %}</b></span>
+        {% channel_badge job %}
+        {% coverage_tag job %}
+        {% if can_take_over %}
+        <form method="post" action="{% url 'service:take_over' job.pk %}" hx-post="{% url 'service:take_over' job.pk %}" hx-disabled-elt="find button">{% csrf_token %}
+          <button class="rounded-lg bg-amber-400 px-2.5 py-1 text-xs font-bold text-amber-950 shadow-sm transition hover:bg-amber-500">{% if job.assigned_coordinator %}⚡ Take Over Job{% else %}Assign to me{% endif %}</button>
+        </form>
+        {% endif %}
+      </div>
+      <p class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-600">
+        <span class="inline-flex items-center gap-1.5">{% icon "calendar" "size-4 text-slate-400" %} Received {{ inward.received_date|date:"d M Y" }}</span>
+        {% if job.dispatched_date %}{# dispatched: the clock has stopped — show when it left instead #}
+        <span class="h-4 w-px bg-slate-200" aria-hidden="true"></span>
+        <span class="inline-flex items-center gap-1.5 font-semibold text-sky-700">{% icon "truck" "size-4" %} Dispatched {{ job.dispatched_date|date:"d M Y" }}</span>
+        {% else %}
+        <span class="h-4 w-px bg-slate-200" aria-hidden="true"></span>
+        <span class="inline-flex items-center gap-1.5 font-semibold {{ job.age_days|age_tone }}">{% icon "clock" "size-4" %} {{ job.age_days }} day{{ job.age_days|pluralize }}</span>
+        {% endif %}
+      </p>
+    </div>
+  </div>
+
+  {% if job.is_on_hold %}
+  {# Payment holds pink, stock holds yellow, others rose — same as the badges. #}
+  <div class="mx-5 mb-4 flex items-start gap-3 rounded-2xl px-4 py-3 text-sm sm:mx-6 {% if job.hold_reason == 'payment_pending' %}bg-pink-50 text-pink-800{% elif job.hold_reason == 'spare_unavailable' %}bg-yellow-50 text-yellow-900{% else %}bg-rose-50 text-rose-800{% endif %}">
+    <span class="mt-0.5">{% icon "pause-circle" %}</span>
+    <div><p class="font-semibold">On hold — {{ job.get_hold_reason_display }}</p>
+      <p>{% if job.hold_remarks %}{{ job.hold_remarks }} · {% endif %}since {{ job.held_at|date:"d M" }} ({{ job.hold_age_days|days }}) · resumes at <b>{{ job.get_held_from_status_display }}</b></p></div>
+  </div>
+  {% endif %}
+  {% if job.current_status == "cancelled" %}
+  <div class="mx-5 mb-4 rounded-2xl bg-slate-100 px-4 py-3 text-sm text-slate-700 sm:mx-6"><b>Cancelled:</b> {{ job.cancel_reason }}</div>
+  {% endif %}
+
+  {# ---------- Next step ---------- #}
+  {% if primary_actions or secondary_actions %}
+  <div class="flex flex-col gap-3 rounded-b-2xl border-t border-slate-100 bg-slate-50/70 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+    <div class="flex flex-wrap gap-2">
+      {% for a in primary_actions %}{% include "service/partials/action_button.html" with extra_class="flex-1 rounded-xl sm:flex-none" %}{% empty %}<p class="text-sm text-muted">No action needed from you right now.</p>{% endfor %}
+    </div>
+    {% if secondary_actions %}
+    <div class="relative" x-data="{ open: false }" @click.outside="open = false">
+      <button type="button" @click="open = !open" class="btn btn-secondary w-full rounded-xl sm:w-auto">{% icon "bars-3" "size-4" %} More {% icon "chevron-down" "size-4" %}</button>
+      <div x-show="open" x-cloak x-transition class="absolute right-0 z-20 mt-2 w-60 rounded-2xl border border-slate-100 bg-white p-1.5 shadow-lift">
+        {% for a in secondary_actions %}
+        {% if a.modal %}
+        <button type="button" hx-get="{{ a.url }}" hx-target="#modal" @click="open = false" class="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm {% if a.style == 'btn-danger-soft' %}text-rose-600{% else %}text-slate-700{% endif %} hover:bg-slate-50">{% icon a.icon "size-4" %} {{ a.label }}</button>
+        {% else %}
+        <a href="{{ a.url }}" {% if a.new_tab %}target="_blank"{% endif %} class="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">{% icon a.icon "size-4" %} {{ a.label }}</a>
+        {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
+{% comment %}One page, no tabs (23 Oct 2026): every stage of the job as its own section, in the
+order it happens — Details, Diagnosis, Spares, Payment, Repair, Dispatch. A stage with nothing
+yet is a single quiet line. Beside them, a compact timeline (latest five) with History, which
+opens the full history in place. Old #diagnosis / #spares… links land on their section.{% endcomment %}
+<div class="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-12">
+  <div class="min-w-0 space-y-4 xl:col-span-8">
+
+    {# ---- Details ---- #}
+    <section id="details" class="card scroll-mt-24">
+      {% include "service/partials/job_section_head.html" with icon="document-text" title="Job details" tone="bg-brand-100 text-brand-700" %}
+      <dl class="grid grid-cols-1 gap-x-6 gap-y-4 p-5 sm:grid-cols-2 2xl:grid-cols-3">
+        <div class="sm:col-span-2 2xl:col-span-3"><dt class="text-xs text-muted">Reported issue</dt><dd class="mt-0.5 text-sm text-slate-800">{% if job.has_reported_issue %}{{ job.reported_issue }}{% else %}<span class="text-muted">None given at inward</span>{% endif %}</dd></div>
+        <div><dt class="text-xs text-muted">Physical condition</dt><dd class="mt-0.5 text-sm {% if job.condition_good is False %}font-medium text-rose-700{% elif job.condition_good %}font-medium text-emerald-700{% else %}text-slate-800{% endif %}">{{ job.condition_text|default:"—" }}</dd></div>
+        <div><dt class="text-xs text-muted">Accessories received</dt><dd class="mt-0.5 text-sm text-slate-800">{{ job.accessories_received|default:"—" }}</dd></div>
+        <div><dt class="text-xs text-muted">Warranty</dt><dd class="mt-0.5 text-sm text-slate-800">{{ job.get_warranty_status_display }}{% if job.billing == "partial" or job.billing == "waived" %} · {{ job.get_billing_display }}{% if job.waived_by %} · approved by {{ job.waived_by }}{% endif %}<span class="block text-xs text-muted">{{ job.billing_reason }}</span>{% endif %}</dd></div>
+        <div><dt class="text-xs text-muted">Priority</dt><dd class="mt-1 text-sm">{% if job.priority == "urgent" %}<span class="rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-700 ring-1 ring-rose-200">Urgent</span>{% else %}<span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">{{ job.get_priority_display }}</span>{% endif %}</dd></div>
+        <div><dt class="text-xs text-muted">Purchase</dt><dd class="mt-0.5 text-sm text-slate-800">{% if job.purchase_date %}{{ job.purchase_date|date:"d M Y" }} <span class="text-muted">· {{ job.purchase_age }} old at inward</span>{% else %}—{% endif %}{% if job.purchase_invoice_ref %} · Inv. {{ job.purchase_invoice_ref }}{% endif %}</dd></div>
+        <div><dt class="text-xs text-muted">Inward</dt><dd class="mt-0.5 text-sm text-slate-800">{% if can_open_inward %}<a class="inline-flex items-center gap-1 font-medium text-brand-700 hover:underline" href="{% url 'service:inward_detail' inward.pk %}">{{ inward.inward_no }} {% icon "arrow-up-right" "size-3.5" %}</a>{% else %}{{ inward.inward_no }}{% endif %}{% if inward.courier or inward.docket_lr_no %}<span class="block text-xs text-muted">{{ inward.courier|default:"" }} {{ inward.docket_lr_no }}</span>{% endif %}</dd></div>
+        <div><dt class="text-xs text-muted">Created</dt><dd class="mt-0.5 text-sm text-slate-800">{{ job.created_by|default:"—" }} · {{ job.created_at|date:"d M Y, H:i" }}</dd></div>
+        <div><dt class="text-xs text-muted">Last change</dt><dd class="mt-0.5 text-sm text-slate-800">{{ job.updated_by|default:"—" }} · {{ job.updated_at|date:"d M Y, H:i" }}</dd></div>
+      </dl>
+    </section>
+
+    {# ---- Diagnosis ---- #}
+    <section id="diagnosis" class="card scroll-mt-24">
+      {% include "service/partials/job_section_head.html" with icon="magnifying-glass" title="Diagnosis" tone="bg-amber-100 text-amber-700" count=diag|length empty_text="Not diagnosed yet" %}
+      {% if diag %}
+      <div class="divide-y divide-slate-100">
+        {% for d in diag %}
+        <div class="px-5 py-4 {% if not forloop.first %}opacity-70{% endif %}">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="text-sm font-semibold text-slate-900">{% if forloop.first %}Diagnosed fault{% else %}Earlier diagnosis{% endif %}</p>
+            {% tone_badge "amber" d.get_outcome_display %}
+          </div>
+          <p class="mt-1.5 text-sm {% if d.fault_description %}text-slate-700{% else %}text-muted{% endif %}">{% if d.fault_description %}{{ d.fault_description|linebreaksbr }}{% else %}No fault description written.{% endif %}</p>
+          <p class="mt-1.5 text-xs text-muted">{{ d.technician }} · {{ d.diagnosed_at|date:"d M Y, H:i" }}{% if d.estimated_labour_hours %} · est. {{ d.estimated_labour_hours|qty }} h labour{% endif %}</p>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </section>
+
+    {# ---- Spares (and replacement receipts) ---- #}
+    <section id="spares" class="card scroll-mt-24 overflow-hidden">
+      {% include "service/partials/job_section_head.html" with icon="cube" title="Spares" tone="bg-violet-100 text-violet-700" count=receipts|length empty_text="No spares requested" %}
+      {% for r in receipts %}
+      <div class="border-t border-slate-100 first:border-t-0">
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50/60 px-5 py-2.5">
+          <div class="min-w-0">
+            <p class="text-sm font-semibold text-slate-900">{{ r.receipt_no|default:"Technician's list" }}{% if r.is_replacement %} <span class="ml-1 rounded-full bg-violet-100 px-2 py-0.5 align-middle text-[10px] font-bold uppercase tracking-wide text-violet-800">Replacement</span>{% endif %}</p>
+            <p class="text-xs text-muted">Listed by {{ r.listed_by_technician }}{% if r.approved_by %} · approved by {{ r.approved_by }} {{ r.approved_at|date:"d M, H:i" }}{% endif %}</p>
+          </div>
+          <div class="flex items-center gap-2">
+            {% tone_badge r.status_tone r.get_status_display %}
+            {% if r.receipt_no %}<a href="{% url 'service:receipt_pdf' r.pk %}" target="_blank" class="btn btn-secondary btn-sm rounded-xl" title="Download {{ r.receipt_no }} as PDF">{% icon "arrow-down-tray" "size-4" %} Receipt</a>{% endif %}
+          </div>
+        </div>
+        <div class="overflow-x-auto"><table class="table">
+          <thead><tr><th>Spare</th><th class="text-right">Listed</th><th class="text-right">Approved</th><th class="text-right">Issued</th><th class="text-right">Returned</th><th>Billing</th></tr></thead>
+          <tbody class="divide-y divide-slate-100">
+            {% if r.fan_item %}{# a whole-fan replacement: the fan is the item #}
+            <tr><td><span class="font-medium">{{ r.fan_item }}</span></td><td class="text-right tabular-nums">1</td><td class="text-right tabular-nums">{% if r.approved_at %}1{% else %}0{% endif %}</td><td class="text-right tabular-nums">{% if r.status == "issued" %}1{% else %}0{% endif %}</td><td class="text-right tabular-nums">0</td><td class="text-xs text-muted">Replacement</td></tr>
+            {% endif %}
+            {% for l in r.lines.all %}
+            <tr><td><span class="font-medium">{{ l.spare.spare_name }}</span>{% if l.remarks %}<div class="text-xs text-muted">{{ l.remarks }}</div>{% endif %}</td>
+            <td class="text-right tabular-nums">{{ l.qty_required|qty }}</td><td class="text-right tabular-nums">{{ l.qty_approved|qty }}</td><td class="text-right tabular-nums">{{ l.qty_issued|qty }}</td><td class="text-right tabular-nums">{{ l.qty_returned|qty }}</td><td class="whitespace-nowrap text-xs {% if l.billing == 'foc' %}text-emerald-700{% elif l.billing == 'chargeable' %}text-amber-800{% else %}text-muted{% endif %}">{% line_billing l job %}</td></tr>
+          {% endfor %}</tbody>
+        </table></div>
+        {% for i in r.issues.all %}
+        <div class="border-t border-slate-100 px-5 py-2.5 text-xs text-slate-600">
+          {{ i.issue_no }} issued by {{ i.issued_by }} {{ i.issued_at|date:"d M, H:i" }} ·
+          {% if r.is_replacement %}<span class="text-emerald-700">handed out for packing with the fan</span>
+          {% elif i.acknowledged_at %}<span class="text-emerald-700">received by {{ i.received_by_technician }} {{ i.acknowledged_at|date:"d M, H:i" }}</span>{% else %}<span class="text-amber-700">waiting for technician to confirm</span>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </section>
+
+    {# ---- Payment (estimate and payments) ---- #}
+    <section id="payment" class="card scroll-mt-24 overflow-hidden">
+      {% if estimates or payments or job.needs_payment %}
+      {% include "service/partials/job_section_head.html" with icon="credit-card" title="Payment" tone="bg-pink-100 text-pink-700" aside=paid_total|inr %}
+      {% for e in estimates %}
+      <div class="border-b border-slate-100 px-5 py-4">
+        <div class="flex items-center justify-between"><p class="text-sm font-semibold text-slate-900">Estimate</p>{% tone_badge "pink" e.get_customer_response_display %}</div>
+        <dl class="mt-2 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+          <div><dt class="text-xs text-muted">Spares</dt><dd class="tabular-nums">{{ e.spares_amount|inr }}</dd></div>
+          <div><dt class="text-xs text-muted">Labour</dt><dd class="tabular-nums">{{ e.labour_amount|inr }}</dd></div>
+          <div><dt class="text-xs text-muted">Tax</dt><dd class="tabular-nums">{{ e.tax_amount|inr }}</dd></div>
+          <div><dt class="text-xs text-muted">Total</dt><dd class="font-semibold tabular-nums">{{ e.total_amount|inr }}</dd></div>
+        </dl>
+        <p class="mt-2 text-xs text-muted">Shared {{ e.shared_on|date:"d M Y" }} by {{ e.created_by }}{% if e.responded_on %} · answered {{ e.responded_on|date:"d M Y" }}{% endif %}{% if e.remarks %} · {{ e.remarks }}{% endif %}</p>
+      </div>
+      {% endfor %}
+      {% if payments %}
+      <ul class="divide-y divide-slate-100">{% for p in payments %}
+        <li class="flex items-center justify-between px-5 py-3 text-sm"><span>{{ p.received_on|date:"d M Y" }} · {{ p.get_mode_display }}{% if p.reference_no %} · <span class="text-muted">{{ p.reference_no }}</span>{% endif %}<span class="block text-xs text-slate-400">recorded by {{ p.recorded_by }}</span></span><span class="font-medium tabular-nums">{{ p.amount|inr }}</span></li>
+      {% endfor %}</ul>
+      {% else %}<p class="px-5 py-3 text-sm text-muted">{% if job.billing == "waived" %}Charges waived off{% if job.waived_by %} by {{ job.waived_by }}{% endif %} — no payment needed.{% else %}No payment recorded yet.{% endif %}</p>{% endif %}
+      {% else %}
+      {% include "service/partials/job_section_head.html" with icon="credit-card" title="Payment" tone="bg-pink-100 text-pink-700" empty_text="Not needed (in warranty)" %}
+      {% endif %}
+    </section>
+
+    {# ---- Repair ---- #}
+    <section id="repair" class="card scroll-mt-24">
+      {% if job.replacement_issued_at or job.replacement_product or job.current_status == "replacement_requested" or job.repair_completed_at %}
+      {% include "service/partials/job_section_head.html" with icon="wrench" title="Repair" tone="bg-indigo-100 text-indigo-700" %}
+      <div class="px-5 pb-4">
+        {% if job.replacement_issued_at and job.replaces_part %}
+        <p class="text-sm font-semibold text-violet-700">Unrepairable — replacement part issued: {{ job.replacement_part_name }}</p>
+        <p class="mt-1 text-xs text-muted">Issued by the store {{ job.replacement_issued_at|date:"d M Y, H:i" }}</p>
+        {% elif job.replacement_product %}
+        <p class="text-sm font-semibold text-violet-700">Unrepairable — replaced with {{ job.replacement_product }}</p>
+        <p class="mt-1 text-xs text-muted">Issued by the store {{ job.replacement_issued_at|date:"d M Y, H:i" }}</p>
+        {% elif job.current_status == "replacement_requested" %}
+        <p class="text-sm font-semibold text-violet-700">Unrepairable — replacement requested from the store</p>
+        {% else %}
+        <p class="text-sm font-semibold text-emerald-700">Repair completed {{ job.repair_completed_at|date:"d M Y, H:i" }}</p>
+        <p class="mt-1.5 text-sm text-slate-700">{{ job.work_done|linebreaksbr }}</p>
+        {% endif %}
+      </div>
+      {% else %}
+      {% include "service/partials/job_section_head.html" with icon="wrench" title="Repair" tone="bg-indigo-100 text-indigo-700" empty_text="Not completed yet" %}
+      {% endif %}
+    </section>
+
+    {# ---- Dispatch ---- #}
+    <section id="dispatch" class="card scroll-mt-24 overflow-hidden">
+      {% include "service/partials/job_section_head.html" with icon="truck" title="Dispatch" tone="bg-sky-100 text-sky-700" count=dlines|length empty_text="Not dispatched yet" %}
+      {% if dlines %}
+      <ul class="divide-y divide-slate-100">
+        {% for l in dlines %}{% with d=l.dispatch %}
+        <li><a href="{% if can_open_dispatch %}{% url 'service:dispatch_detail' d.pk %}{% else %}#dispatch{% endif %}" class="flex items-center justify-between gap-3 px-5 py-3 hover:bg-slate-50 {% if d.is_cancelled %}opacity-60{% endif %}">
+          <span><span class="block text-sm font-semibold text-slate-900">{{ d.dispatch_no }}</span><span class="block text-xs text-muted">{{ d.dispatch_date|date:"d M Y" }} · {{ d.courier|default:"" }} {{ d.docket_lr_no }}</span></span>
+          {% if d.is_cancelled %}<span class="chip">Cancelled</span>{% else %}{% icon "chevron-right" "size-4 text-slate-300" %}{% endif %}
+        </a></li>
+        {% endwith %}{% endfor %}
+      </ul>
+      {% endif %}
+    </section>
+  </div>
+
+  {# ---------- Side column: compact timeline (History opens all), other fans in the box ---------- #}
+  <aside class="space-y-4 xl:col-span-4">
+    <section id="history" class="card scroll-mt-24 xl:sticky xl:top-24" x-data="{ all: location.hash === '#history' }">
+      <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
+        <h2 class="flex items-center gap-2 text-sm font-bold text-slate-900"><span class="flex size-7 items-center justify-center rounded-lg bg-brand-100 text-brand-700">{% icon "clock" "size-4" %}</span> Timeline</h2>
+        <button type="button" @click="all = !all" class="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-50" :aria-expanded="all">{% icon "clock" "size-3.5" %} <span x-text="all ? 'Latest only' : 'History ({{ history|length }})'">History ({{ history|length }})</span></button>
+      </div>
+      <div class="thin-scroll p-3" :class="all && 'max-h-[70vh] overflow-y-auto'">
+        <div x-show="!all">{% include "service/partials/timeline.html" with history=history|slice:":5" compact=True %}</div>
+        <div x-show="all" x-cloak>{% include "service/partials/timeline.html" with compact=True %}</div>
+      </div>
+    </section>
+    {% if siblings %}
+    <section class="card">
+      <div class="border-b border-slate-100 px-4 py-3"><h2 class="text-sm font-bold text-slate-900">Other fans in this box</h2></div>
+      <ul class="divide-y divide-slate-100">{% for s in siblings %}
+        <li><a href="{% url 'service:job_detail' s.pk %}" class="flex items-center justify-between gap-2 px-4 py-2.5 hover:bg-slate-50"><span class="min-w-0"><span class="block text-sm font-medium">{{ s.display_no }}</span><span class="block truncate text-xs text-muted">{{ s.product }}</span></span>{% job_status s %}</a></li>
+      {% endfor %}</ul>
+    </section>
+    {% endif %}
+  </aside>
+</div>
+{% endwith %}
+{% endblock %}

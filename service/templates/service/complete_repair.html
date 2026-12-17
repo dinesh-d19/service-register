@@ -1,0 +1,42 @@
+{% extends "layouts/app.html" %}
+{% block title %}Complete {{ job.display_no }}{% endblock %}
+{% block width %}max-w-2xl{% endblock %}
+{% block content %}
+<a href="{% url 'service:job_detail' job.pk %}" class="mb-3 inline-flex items-center gap-1 text-sm text-muted">{% icon "chevron-left" "size-4" %} {{ job.display_no }}</a>
+<h1 class="page-title">Repair done</h1>
+<p class="mb-4 text-sm text-muted">{{ job.product }} · {{ job.display_no }}</p>
+
+<form method="post" novalidate>
+  {% csrf_token %}
+  {# Where to go afterwards: the Workshop on the stage the technician came from. #}
+  <input type="hidden" name="next" value="{{ back }}">
+  {% if form.non_field_errors %}<div class="mb-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700 ring-1 ring-rose-200">{{ form.non_field_errors }}</div>{% endif %}
+  <section class="card card-body space-y-4">
+    {{ form.work_done.as_field_group }}
+    <label class="flex cursor-pointer items-center gap-3 rounded-xl p-3.5 ring-1 ring-slate-200 has-[:checked]:bg-emerald-50 has-[:checked]:ring-emerald-500">
+      {{ form.tested }} <span class="text-sm font-medium">{{ form.tested.label }}</span>
+    </label>
+    {% for e in form.tested.errors %}<p class="text-xs text-rose-600">Please test the fan before marking it done.</p>{% endfor %}
+  </section>
+
+  {% if form.lines %}
+  <section class="card mt-4">
+    <div class="card-header"><h2 class="card-title">Unused parts going back to store</h2></div>
+    <ul class="divide-y divide-slate-100">
+      {% for line, field in form.line_fields %}
+      <li class="flex items-center justify-between gap-3 px-4 py-3">
+        <div class="min-w-0"><p class="truncate text-sm font-medium">{{ line.spare.spare_name }}</p><p class="text-xs text-muted">issued {{ line.qty_issued|qty }}</p>
+          {% for e in field.errors %}<p class="text-xs text-rose-600">{{ e }}</p>{% endfor %}</div>
+        <div class="flex items-center gap-2"><span class="text-xs text-muted">returning</span>{{ field }}</div>
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="px-4 pb-3 text-xs text-muted">Leave 0 if every part was used.</p>
+  </section>
+  {% endif %}
+
+  <div class="sticky bottom-20 mt-6 lg:bottom-4">
+    <button type="submit" class="btn btn-lg btn-stage btn-finish w-full shadow-lg">{% icon "check-circle" "size-5 opacity-80" %} Mark repair complete</button>
+  </div>
+</form>
+{% endblock %}

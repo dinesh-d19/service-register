@@ -1,0 +1,12 @@
+# Every night at 02:30 India time, half an hour after the backup container's 02:00 dump.
+# Persistent: a night the server was off is caught up when it comes back.
+[Unit]
+Description=FZ service: nightly Google Drive backup
+
+[Timer]
+OnCalendar=*-*-* 02:30:00 Asia/Kolkata
+RandomizedDelaySec=5m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

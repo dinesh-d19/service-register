@@ -1,0 +1,44 @@
+{% extends "layouts/app.html" %}
+{% block title %}{{ receipt.receipt_no }}{% endblock %}
+{% block width %}max-w-2xl{% endblock %}
+{% block content %}
+<a href="{% url 'service:store_home' %}" class="mb-3 inline-flex items-center gap-1 text-sm text-muted">{% icon "chevron-left" "size-4" %} Store</a>
+<div class="mb-4 flex items-start justify-between gap-3">
+  <div>
+    <h1 class="page-title">{{ receipt.receipt_no }}</h1>
+    <p class="text-sm text-muted"><a href="{% url 'service:job_detail' job.pk %}" class="text-brand-700">{{ job.display_no }}</a> · {{ job.product }} · requested by <b class="font-medium text-slate-700">{{ receipt.listed_by_technician }}</b></p>
+    <p class="mt-1 text-xs text-muted">Approved by {{ receipt.approved_by }} · {{ receipt.approved_at|date:"d M, H:i" }}</p>
+  </div>
+  <a href="{% url 'service:receipt_pdf' receipt.pk %}" target="_blank" class="btn btn-secondary btn-sm">{% icon "printer" "size-4" %} Print</a>
+</div>
+
+<section class="card overflow-hidden">
+  <ul class="divide-y divide-slate-100">
+    {% for l in receipt.lines.all %}
+    <li class="flex items-center justify-between gap-3 px-4 py-3 {% if not l.qty_approved %}opacity-50{% endif %}">
+      <div class="min-w-0"><p class="text-sm font-medium">{{ l.spare.spare_name }}</p>{% if l.spare.rack_location %}<p class="text-xs text-muted">Rack {{ l.spare.rack_location }}</p>{% endif %}</div>
+      <p class="text-lg font-semibold tabular-nums">× {{ l.qty_approved|qty }} <span class="text-xs font-normal text-muted">{{ l.spare.uom }}</span></p>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+
+{% if can_issue %}
+<div class="mt-6 grid grid-cols-1 gap-2 sm:grid-cols-2">
+  <form method="post" action="{% url 'service:issue' receipt.pk %}">{% csrf_token %}
+    <button class="btn btn-primary btn-lg w-full">{% icon "check-circle" "size-5" %} Issue all parts</button>
+  </form>
+  <button hx-get="{% url 'service:shortage' receipt.pk %}" hx-target="#modal" class="btn btn-secondary btn-lg w-full text-amber-700">{% icon "exclamation-triangle" "size-5" %} Some parts not available</button>
+</div>
+<p class="mt-2 text-center text-xs text-muted">After issuing, the technician confirms receipt on their phone.</p>
+{% elif pending_issue %}
+<div class="mt-6 rounded-xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">Issued as <b>{{ pending_issue.issue_no }}</b> at {{ pending_issue.issued_at|date:"H:i, d M" }} — waiting for the workshop to confirm receipt.</div>
+{% elif held_for_spares %}
+<div class="mt-6 rounded-xl bg-rose-50 p-4 text-sm text-rose-800 ring-1 ring-rose-200">
+  On hold: {{ job.hold_remarks }}
+  <div class="mt-3"><button hx-get="{% url 'service:release' job.pk %}" hx-target="#modal" class="btn btn-primary btn-sm">{% icon "play-circle" "size-4" %} Parts arrived — release</button></div>
+</div>
+{% else %}
+<div class="mt-6 rounded-xl bg-slate-50 p-4 text-sm text-slate-600 ring-1 ring-slate-200">Receipt status: {{ receipt.get_status_display }}.</div>
+{% endif %}
+{% endblock %}

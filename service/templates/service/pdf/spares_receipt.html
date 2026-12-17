@@ -1,0 +1,113 @@
+{% extends "service/pdf/_base.html" %}
+{% load ui %}
+{% comment %}Spare parts requisition slip — the store hand-off sheet. Like the job sheet: two identical
+A5 copies side by side on one A4 landscape page (no copy labels), a dashed cut line down the
+middle. Each copy: the Acme logo, "SPARE PARTS REQUISITION SLIP" centred (uppercase, spaced
+like the job sheet title) and a short serial (S.No: 00012 for FZ/SR/26-27/0012); two boxes side
+by side, four compact rows each — Job no., Customer name, Fan model, Channel (left); Requested
+by, Coordinator, Requested date, Approved date (right); an Excel-style bordered table Sl no. · Spare
+part name · Qty; "Issued By" / "Received By" at its foot. No printed-by line.
+Qty is the approved quantity once the desk has approved the request (parts approved at 0 are
+left out), otherwise the quantity the technician asked for. More than SLIP_ROWS parts carry on
+to another A4 sheet (both copies again), and only then does "Page x of y" show.{% endcomment %}
+{% block page_size %}A4 landscape{% endblock %}
+{% block page_margin %}0{% endblock %}
+{% block style %}
+  /* No page footer: there's no margin on this sheet; each copy carries its own foot. */
+  @page { @bottom-left { content: none; } @bottom-right { content: none; } }
+  .pair { display: flex; width: 297mm; height: 209.5mm; position: relative; }
+  .pair.next { page-break-before: always; }
+  .copy { width: 148.5mm; height: 209.5mm; padding: 9mm 10mm 8mm 10mm; position: relative;
+    display: flex; flex-direction: column; }
+  .copy + .copy { border-left: 1.2pt dashed #94a3b8; }
+  .cut { position: absolute; left: 148.5mm; top: 50%; transform: translate(-50%, -50%) rotate(-90deg);
+    background: #fff; padding: 0 5pt; font: 600 6pt "DejaVu Sans", sans-serif; letter-spacing: .12em;
+    color: #94a3b8; white-space: nowrap; }
+  /* Equal side columns keep the title centred on the copy. */
+  .sheet-head { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 6pt;
+    border-bottom: 1.5pt solid #0f172a; padding-bottom: 6pt; margin-bottom: 10pt; }
+  .sheet-head img { height: 22pt; width: auto; display: block; justify-self: start; }
+  /* Same style as the job sheet's "SERVICE JOB SHEET": bold, uppercase, widely spaced. */
+  .sheet-head .title { font-size: 10pt; font-weight: 700; letter-spacing: .15em; text-transform: uppercase;
+    color: #0f172a; text-align: center; white-space: nowrap; }
+  .sheet-head .serial { justify-self: end; font-size: 8pt; color: #475569; font-variant-numeric: tabular-nums;
+    white-space: nowrap; }
+  /* Two boxes side by side: job & customer (left), who asked for the parts and when (right). */
+  /* Two compact bordered tables of three label | value rows, styled like the parts table below
+     (outer border, gridlines, grey label column). Laid out as a two-cell table, not a grid:
+     WeasyPrint keeps both the same, tight height. */
+  .meta { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0;
+    margin-bottom: 8pt; }
+  .meta > tbody > tr > td { padding: 0; border: 0; vertical-align: top; }
+  .meta td.box > table { width: 100%; border-collapse: collapse; border: 1pt solid #94a3b8; }
+  .meta td.box td { border: 0.75pt solid #cbd5e1; padding: 2.5pt 5pt; vertical-align: middle; }
+  .meta td.box td.k { width: 1%; white-space: nowrap; background: #f1f5f9; color: #475569;
+    font-size: 6.3pt; font-weight: 600; }
+  .meta td.box td.v { margin: 0; font-size: 8pt; color: #0f172a; white-space: nowrap; }
+  /* Long customer names and fan models wrap inside their box instead of running into the
+     next one. */
+  .meta td.box td.v.wrap { white-space: normal; overflow-wrap: anywhere; }
+  .meta .pending { color: #94a3b8; }
+  /* Excel-style grid: full outer border, light inner gridlines, grey header row. */
+  .grid-table { width: 100%; border-collapse: collapse; border: 1pt solid #94a3b8; }
+  .grid-table th, .grid-table td { border: 0.75pt solid #cbd5e1; padding: 5pt 7pt; }
+  .grid-table th { background: #f1f5f9; color: #0f172a; font-size: 7.5pt; font-weight: 700;
+    text-transform: uppercase; letter-spacing: .05em; }
+  .grid-table td { font-size: 9.5pt; color: #0f172a; }
+  .grid-table .sl { width: 45pt; text-align: center; }
+  .grid-table .q { width: 60pt; text-align: center; font-variant-numeric: tabular-nums; }
+  .grid-table th.name { text-align: left; }
+  .grow { flex: 1; }
+  .signoff { display: flex; gap: 40pt; }
+  .signoff div { flex: 1; border-top: 1pt solid #0f172a; padding-top: 4pt; text-align: center;
+    font-size: 8.5pt; font-weight: 600; color: #0f172a; }
+  .pageno { margin-top: 5pt; text-align: right; font-size: 6.5pt; color: #94a3b8; }
+  .grid-table .t { width: 70pt; text-align: center; font-size: 8pt; }
+{% endblock %}
+{% block body %}
+{% for sheet in sheets %}
+<div class="pair{% if not forloop.first %} next{% endif %}">
+{% for copy in copies %}
+<div class="copy">
+  {# Header: logo | title centred on the copy | serial no. on the right #}
+  <div class="sheet-head">
+    <img src="{{ logo_wordmark_url }}" alt="Acme — Luxury Designer Fans, since 2012">
+    <div class="title">Spare parts Requisition slip</div>
+    <div class="serial">{% if serial %}S.No: {{ serial }}{% endif %}</div>
+  </div>
+  <table class="meta"><col><col style="width: 6pt"><col><tr>
+    <td class="box"><table>
+      <tr><td class="k">Job no.</td><td class="v"><b>{{ job.display_no }}</b></td></tr>
+      <tr><td class="k">Customer name</td><td class="v wrap">{{ job.inward.sender_name|capfirst }}</td></tr>
+      <tr><td class="k">Fan model</td><td class="v wrap">{{ job.product }}</td></tr>
+      <tr><td class="k">Channel</td><td class="v">{{ channel }}</td></tr>
+    </table></td>
+    <td class="gap"></td>
+    <td class="box"><table>
+      <tr><td class="k">Requested by</td><td class="v">{{ requested_by }}</td></tr>
+      {# The coordinator whose queue the job is in (16 Oct 2026). #}
+      <tr><td class="k">Coordinator</td><td class="v">{{ coordinator }}</td></tr>
+      {# When the technician sent the request, then when the desk approved it. #}
+      <tr><td class="k">Requested date</td><td class="v">{{ receipt.raised_at|default:receipt.created_at|date:"d M Y, H:i" }}</td></tr>
+      <tr><td class="k">Approved date</td><td class="v">{% if receipt.approved_at %}{{ receipt.approved_at|date:"d M Y, H:i" }}{% else %}<span class="pending">Not approved yet</span>{% endif %}</td></tr>
+    </table></td>
+  </tr></table>
+  <table class="grid-table">
+    <thead><tr><th class="sl">Sl no.</th><th class="name">Spare part name</th>{% if receipt.is_replacement %}<th class="t">Type</th>{% endif %}<th class="q">Qty</th></tr></thead>
+    <tbody>
+      {% for l in sheet %}
+      <tr><td class="sl">{{ l.sl }}</td><td>{{ l.spare.spare_name }}</td>{% if receipt.is_replacement %}<td class="t">Replacement</td>{% endif %}<td class="q">{{ l.qty|qty }}</td></tr>
+      {% empty %}
+      <tr><td colspan="{% if receipt.is_replacement %}4{% else %}3{% endif %}" style="color:#64748b">No parts on this sheet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <div class="grow"></div>
+  <div class="signoff"><div>Issued By</div><div>Received By</div></div>
+  {% if sheets|length > 1 %}<div class="pageno">Page {{ forloop.parentloop.counter }} of {{ sheets|length }}</div>{% endif %}
+</div>
+{% endfor %}
+<div class="cut">✂ CUT HERE / TEAR LINE ✂</div>
+</div>
+{% endfor %}
+{% endblock %}

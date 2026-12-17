@@ -1,0 +1,123 @@
+{% extends "layouts/app.html" %}
+{% block title %}Workshop{% endblock %}
+{% block width %}max-w-[1600px]{% endblock %}
+{% comment %}No bottom tab bar on this page (see bottom_nav below), so no room kept for it.{% endcomment %}
+{% block main_padding %}pb-6 pt-4 md:pb-8 md:pt-6{% endblock %}
+{% block bottom_nav %}{% endblock %}
+{% comment %}Phones: no search button in the top bar, and the stage pills are hidden — stages are
+picked from the menu drawer (it lists them on this page, see layouts/_nav.html).{% endcomment %}
+{% block search_button %}{% endblock %}
+{% block content %}
+{% comment %}The stage tabs filter the list; "All stages" shows every non-empty stage, each in its
+own tinted section. A Kanban layout (dragging a card opens the step its button would) is still
+available at ?view=board, but no longer offered in the toolbar (2026-10-08).{% endcomment %}
+{# #workshop-live: refreshed in place after a diagnosis (app.js "workshop-refresh"). #}
+<div id="workshop-live" x-data="workshop('{{ view }}', '{{ stage }}', '{{ priority_stage }}'{% if q %}, '{{ q|escapejs }}'{% endif %})" @workshop-stage.window="pick($event.detail)">
+
+<div class="mb-4">
+  {# Phones: a greeting for the technician; larger screens: the page name. #}
+  <h1 class="page-title md:hidden">Hi {{ request.user.first_name|default:request.user.username|capfirst }},</h1>
+  <h1 class="page-title hidden md:block">Workshop</h1>
+  {# What's waiting now: counts from this page's own stages. #}
+  <p class="mt-1 text-sm text-muted">{# The counts and their stages highlighted in the stage colours (26 Oct 2026). #}There {{ to_diagnose|pluralize:"is,are" }} <b class="rounded-md bg-amber-100 px-1.5 font-bold text-amber-800">{{ to_diagnose }}</b> for <b class="font-bold text-amber-700">diagnosis</b> and <b class="rounded-md bg-sky-100 px-1.5 font-bold text-sky-800">{{ to_collect }}</b> in the <b class="font-bold text-sky-700">collect spare</b><span class="hidden md:inline"> · {{ repaired_today }} repaired today</span></p>
+</div>
+
+{% comment %}Find a job (19 Oct 2026): job no., model or customer — filters the cards of every
+live stage as you type, whatever stage is showing.{% endcomment %}
+<label class="relative mb-3 block md:max-w-sm">
+  <span class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-slate-400">{% icon "magnifying-glass" "size-4" %}</span>
+  <input type="search" x-model="find" placeholder="Find a job — no., model or customer" autocomplete="off" enterkeyhint="search"
+         class="block w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-sm placeholder:text-slate-400 focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-400/30">
+</label>
+
+
+{# Stage tabs (tablet and up): filter the focus list; on the board they scroll to that column. Empty stages are dimmed and inert. #}
+{% comment %}Live stages, then the two history tabs (Repair completed, Dispatched) — 8 tabs, two
+rows of four on larger screens.{% endcomment %}
+<div class="mb-5 hidden grid-cols-4 gap-2 md:grid" role="tablist" aria-label="Workshop stages">
+  <button type="button" role="tab" @click="pick('all')" :aria-selected="stage === 'all'"
+          :class="stage === 'all' ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-700 ring-slate-200 hover:ring-slate-300'"
+          class="flex shrink-0 items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left ring-1 transition">
+    <span class="text-sm font-semibold">All stages</span>
+    <span class="text-xl font-bold tabular-nums">{{ total }}</span>
+  </button>
+  {% for s in sections %}
+  <button type="button" role="tab" data-stage="{{ s.key }}" @click="pick('{{ s.key }}')" :aria-selected="stage === '{{ s.key }}'"
+          {% if not s.jobs %}disabled aria-disabled="true" title="Nothing in {{ s.short|lower }}"{% endif %}
+          :class="stage === '{{ s.key }}' ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-700 ring-slate-200 hover:ring-slate-300'"
+          class="flex shrink-0 items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left ring-1 transition disabled:cursor-default disabled:opacity-45 disabled:hover:ring-slate-200">
+    <span class="flex items-center gap-2 text-sm font-semibold"><span class="size-2 rounded-full {{ s.dot }}"></span>{{ s.short }}</span>
+    <span class="text-xl font-bold tabular-nums">{{ s.jobs|length }}</span>
+  </button>
+  {% endfor %}
+</div>
+
+{# ---------- Focus: one stage (or every non-empty stage) as a card grid ---------- #}
+<div x-show="view === 'focus'" class="space-y-6">
+  {% for s in sections %}{% if s.jobs %}
+  {# Each stage tinted, with a coloured left edge, so stages are easy to tell apart when scrolling. #}
+  {# History sections show only on their own tab, never under "All stages". #}
+  <section id="{{ s.key }}" x-show="{% if s.history %}!find && stage === '{{ s.key }}'{% else %}find ? anyFound($el) : (stage === 'all' || stage === '{{ s.key }}'){% endif %}"{% if s.history %} x-cloak{% endif %}
+           class="scroll-mt-24 rounded-2xl border-l-4 p-3 sm:p-4 {% if s.key == 'diagnose' %}border-amber-400 bg-amber-50/40{% elif s.key == 'listed' %}border-purple-400 bg-purple-50/40{% elif s.key == 'parts' %}border-sky-400 bg-sky-50/40{% elif s.key == 'repair' %}border-indigo-400 bg-indigo-50/40{% elif s.key == 'done' %}border-emerald-400 bg-emerald-50/40{% elif s.key == 'dispatched' %}border-slate-300 bg-slate-100/50{% else %}border-rose-400 bg-rose-50/40{% endif %}">
+    <div class="sticky top-16 z-10 mb-3 flex items-center justify-between gap-3 rounded-xl bg-white/80 px-2 py-1.5 backdrop-blur lg:top-[72px]">
+      <h2 class="inline-flex min-w-0 items-center gap-2 whitespace-nowrap rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-700 ring-1 ring-slate-200">
+        <span class="size-2 rounded-full {{ s.dot }}"></span>
+        {{ s.short }} <span class="text-slate-400">•</span> {{ s.jobs|length }} job{{ s.jobs|length|pluralize }}
+      </h2>
+      {% if not s.history %}<button type="button" x-show="stage === 'all'" @click="pick('{{ s.key }}')" class="shrink-0 whitespace-nowrap text-xs font-semibold text-brand-700 hover:text-brand-800"><span class="hidden sm:inline">Show only these</span><span class="sm:hidden">Only these</span> →</button>{% endif %}
+      {# Larger screens only: phones stay on one stage (20 Oct 2026). #}
+      <button type="button" x-show="stage !== 'all'" x-cloak @click="pick('all')" class="hidden shrink-0 whitespace-nowrap text-xs font-semibold text-muted hover:text-slate-800 md:inline">Show all stages</button>
+    </div>
+    {% if s.history %}
+    {# Past work: a compact table, not cards. #}
+    {% include "service/partials/workshop_history.html" with jobs=s.jobs key=s.key %}
+    {% else %}
+    <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+      {% for job in s.jobs %}
+      {% if job.first_waiting %}<p x-show="!find" class="col-span-full mt-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Waiting for the store to issue</p>{% endif %}
+      {% include "service/partials/workshop_card.html" with job=job key=s.key board=False %}
+      {% endfor %}
+    </div>
+    {% endif %}
+  </section>
+  {% endif %}{% endfor %}
+  {% comment %}A stage with nothing in it (e.g. you just finished its last job and stayed on it):
+  say so, and offer the most urgent stage that has work.{% endcomment %}
+  {% for s in sections %}{% if not s.jobs %}
+  <div x-show="!find && stage === '{{ s.key }}'" x-cloak class="rounded-2xl border border-dashed border-slate-300 bg-white/60 px-5 py-8 text-center">
+    <p class="text-sm font-semibold text-slate-700">{{ s.empty }}</p>
+    {% if priority %}<button type="button" @click="pick('{{ priority.key }}')" class="btn btn-secondary btn-sm mt-3"><span class="size-2 rounded-full {{ priority.dot }}"></span> Next: {{ priority.short }} ({{ priority.jobs|length }}) →</button>{% endif %}
+  </div>
+  {% endif %}{% endfor %}
+  <p x-show="find && !anyFound($root)" x-cloak class="rounded-2xl border border-dashed border-slate-300 bg-white/60 px-5 py-8 text-center text-sm font-semibold text-slate-700">No job matches “<span x-text="find"></span>”.</p>
+  {% if not total %}
+  <div x-show="!find && stage === 'all'">
+  {% include "components/empty.html" with icon_name="check-circle" title="Nothing in the workshop" text="No fans are waiting for diagnosis, parts or repair right now." %}
+  </div>
+  {% endif %}
+</div>
+
+{# ---------- Board: the five live Kanban columns (history tabs stay in the list view) ---------- #}
+<div x-show="view === 'board'" x-cloak class="thin-scroll -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-3 sm:mx-0 sm:px-0">
+  {% for s in sections %}{% if not s.history %}
+  <section id="col-{{ s.key }}" data-col="{{ s.key }}"
+           @dragover="over($event, '{{ s.key }}')" @dragleave="leave($event, '{{ s.key }}')" @drop.prevent="drop('{{ s.key }}')"
+           :class="target === '{{ s.key }}' ? (allowed ? 'ring-2 ring-emerald-400 bg-emerald-50/60' : 'ring-2 ring-rose-300 bg-rose-50/50') : (stage === '{{ s.key }}' ? 'ring-2 ring-slate-300' : '')"
+           class="flex w-[85vw] max-w-[320px] shrink-0 snap-start flex-col rounded-2xl bg-slate-100/70 p-2 transition sm:w-auto sm:min-w-[220px] sm:max-w-none sm:flex-1 sm:basis-0">
+    <div class="mb-2 flex items-center justify-between px-1.5 pt-1">
+      <h2 class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-600">
+        <span class="size-2 rounded-full {{ s.dot }}"></span>{{ s.short }}
+      </h2>
+      <span class="rounded-full bg-white px-2 py-0.5 text-xs font-semibold tabular-nums text-slate-600 ring-1 ring-slate-200">{{ s.jobs|length }}</span>
+    </div>
+    <div class="flex min-h-24 flex-1 flex-col gap-2">
+      {% for job in s.jobs %}{% include "service/partials/workshop_card.html" with job=job key=s.key board=True %}
+      {% empty %}<p class="flex flex-1 items-center justify-center rounded-xl border border-dashed border-slate-300/80 py-6 text-xs text-slate-400">No jobs</p>{% endfor %}
+    </div>
+  </section>
+  {% endif %}{% endfor %}
+</div>
+{% if can_act %}<p x-show="view === 'board'" x-cloak class="mt-1 hidden text-xs text-muted md:block">Tip: drag a card to its next column — the same step opens as with its button. On hold is managed by the desk.</p>{% endif %}
+
+</div>
+{% endblock %}

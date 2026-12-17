@@ -1,0 +1,44 @@
+{% extends "service/pdf/_manifest.html" %}
+{% comment %}Daily Packing Manifest (19 Oct 2026): A4 portrait, black and white for any printer.
+Header: logo and title, then the packing date and total items. One row per fan: Sl no. · Job
+no. · Model / item · Sender (city) · Type · Items to pack — the accessories it came in with for
+the fan. Since 28 Oct 2026 customers' own fans only (repaired, or no fault); replacements are
+on the Replacement Handover Manifest.{% endcomment %}
+{% block columns %}
+  .sl { width: 5%; }
+  .job { width: 15%; }
+  .model { width: 30%; }
+  .sender { width: 20%; }
+  .type { width: 15%; }
+  .items { width: 15%; }
+{% endblock %}
+{% block body %}
+<div class="mhead">
+  <img src="{{ logo_wordmark_url }}" alt="Acme">
+  <div class="title">Store Packing Manifest</div>
+  <div style="width: 52pt"></div>
+</div>
+<div class="meta">
+  <div><div class="k">PACKING DATE</div><div class="v">{{ day|date:"d M Y" }}</div></div>
+  <div><div class="k">TOTAL ITEMS</div><div class="v">{{ rows|length }} item{{ rows|length|pluralize }}</div></div>
+</div>
+{% if rows %}
+<table class="list">
+  <thead><tr><th class="sl">Sl no.</th><th class="job">Job no.</th><th class="model">Model / item</th><th class="sender">Sender / customer</th><th class="type">Type</th><th class="items">Items to pack / accessories</th></tr></thead>
+  <tbody>
+  {% for r in rows %}{% with job=r.job %}
+    <tr>
+      <td class="sl">{{ forloop.counter }}</td>
+      <td class="job">{{ job.display_no }}{% if job.priority == "urgent" %}<div class="muted">URGENT</div>{% endif %}</td>
+      <td class="model">{{ r.model }}</td>
+      <td class="sender">{{ job.inward.sender_name|capfirst }}{% if job.inward.sender_city %}<div class="muted">{{ job.inward.sender_city|capfirst }}</div>{% endif %}</td>
+      <td class="type">{{ r.kind }}</td>
+      <td class="items">{{ r.items|capfirst|default:"—" }}</td>
+    </tr>
+  {% endwith %}{% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="none">Nothing packed or waiting to be packed on {{ day|date:"d M Y" }}.</p>
+{% endif %}
+{% endblock %}

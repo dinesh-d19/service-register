@@ -1,0 +1,10 @@
+{# HTMX modal. Views render this with a form; on success they redirect the whole page. #}
+<div class="fixed inset-0 z-50 overflow-y-auto" x-data x-init="$nextTick(() => $el.querySelector('form [autofocus], form input:not([type=hidden]):not([type=radio]):not([type=checkbox]), form select, form textarea')?.focus())">
+  <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm" onclick="closeModal()"></div>
+  {# Centred on every screen size, phones included (it used to be a bottom sheet there). #}
+  <div class="relative flex min-h-full items-center justify-center p-4">
+    <div class="relative w-full rounded-3xl border border-slate-100 bg-white shadow-2xl transition-all {% if modal_size %}{{ modal_size }}{% elif modal_wide %}sm:max-w-2xl{% else %}sm:max-w-lg{% endif %}">
+      {% include "components/_modal_form.html" %}
+    </div>
+  </div>
+</div>

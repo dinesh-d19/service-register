@@ -1,0 +1,39 @@
+{% load ui %}
+{% comment %}Footer of the desk's "All jobs" table: "Showing 1 to 10 of 24 jobs", rows per page,
+then Prev · page numbers · Next. Sticks to the bottom of the screen while the table is in
+view. Links keep every filter and the sort ({% querystring %}); the table reloads in place.{% endcomment %}
+<div class="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-b-2xl border-t border-slate-100 bg-white px-4 py-3.5 sm:px-6">
+  <div class="flex items-center gap-3">
+    <p class="text-xs text-slate-500">
+      {% if page_obj.paginator.count %}Showing {{ page_obj.start_index }} to {{ page_obj.end_index }} of {{ page_obj.paginator.count }} job{{ page_obj.paginator.count|pluralize }}{% else %}No jobs{% endif %}
+    </p>
+    <label class="sr-only" for="per-page">Rows per page</label>
+    <select id="per-page" aria-label="Rows per page"
+            class="rounded-lg border border-slate-200 bg-white py-1 pl-2 pr-7 text-xs font-medium text-slate-600 focus:border-slate-400 focus:outline-none focus:ring-0"
+            onchange="setPageSize(this.value)">
+      {% for n in page_sizes %}<option value="{{ n }}" {% if n == per %}selected{% endif %}>{{ n }} / page</option>{% endfor %}
+    </select>
+  </div>
+
+  {% if page_obj.paginator.num_pages > 1 %}
+  <nav class="flex items-center gap-1" aria-label="Pages">
+    {% if page_obj.has_previous %}
+    <a href="{% querystring page=page_obj.previous_page_number %}" hx-get="{% querystring page=page_obj.previous_page_number %}" hx-target="#job-results" hx-push-url="true"
+       class="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50">{% icon "chevron-left" "size-3.5" %} Prev</a>
+    {% else %}
+    <span class="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 opacity-40" aria-disabled="true">{% icon "chevron-left" "size-3.5" %} Prev</span>
+    {% endif %}
+    {% for n in page_links %}
+      {% if n is None %}<span class="px-1.5 text-xs text-slate-400">…</span>
+      {% elif n == page_obj.number %}<span class="rounded-lg bg-slate-900 px-3 py-1 text-xs font-semibold text-white" aria-current="page">{{ n }}</span>
+      {% else %}<a href="{% querystring page=n %}" hx-get="{% querystring page=n %}" hx-target="#job-results" hx-push-url="true" class="rounded-lg px-3 py-1 text-xs text-slate-600 hover:bg-slate-100">{{ n }}</a>{% endif %}
+    {% endfor %}
+    {% if page_obj.has_next %}
+    <a href="{% querystring page=page_obj.next_page_number %}" hx-get="{% querystring page=page_obj.next_page_number %}" hx-target="#job-results" hx-push-url="true"
+       class="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50">Next {% icon "chevron-right" "size-3.5" %}</a>
+    {% else %}
+    <span class="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 opacity-40" aria-disabled="true">Next {% icon "chevron-right" "size-3.5" %}</span>
+    {% endif %}
+  </nav>
+  {% endif %}
+</div>

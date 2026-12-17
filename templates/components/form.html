@@ -1,0 +1,9 @@
+{% if form.non_field_errors %}
+<div class="mb-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700 ring-1 ring-rose-200">
+  {% for e in form.non_field_errors %}<p>{{ e }}</p>{% endfor %}
+</div>
+{% endif %}
+{% for field in form.hidden_fields %}{{ field }}{% endfor %}
+<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+  {% for field in form.visible_fields %}{{ field.as_field_group }}{% endfor %}
+</div>

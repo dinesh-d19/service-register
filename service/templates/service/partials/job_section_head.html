@@ -1,0 +1,12 @@
+{% load ui %}
+{% comment %}A job-page section's header (23 Oct 2026): a tinted icon chip, the title, an optional
+count or right-hand note (aside), and — when the stage has nothing yet — that, in place of the
+content ("Not dispatched yet"), so an empty stage stays one quiet line.
+{% include "service/partials/job_section_head.html" with icon="cube" title="Spares" tone="bg-violet-100 text-violet-700" count=n empty_text="No spares requested" %}{% endcomment %}
+<div class="flex items-center justify-between gap-3 px-5 {% if empty_text and not count %}py-3{% else %}border-b border-slate-100 py-3.5{% endif %}">
+  <h2 class="flex items-center gap-2.5 text-sm font-bold text-slate-900">
+    <span class="flex size-8 items-center justify-center rounded-xl {{ tone }}">{% icon icon "size-4" %}</span>{{ title }}
+    {% if count %}<span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-slate-600">{{ count }}</span>{% endif %}
+  </h2>
+  {% if empty_text and not count %}<span class="text-xs text-muted">{{ empty_text }}</span>{% elif aside %}<span class="text-sm font-semibold tabular-nums text-slate-800">{{ aside }}</span>{% endif %}
+</div>

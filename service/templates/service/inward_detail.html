@@ -1,0 +1,31 @@
+{% extends "layouts/app.html" %}
+{% block title %}{{ inward.inward_no }}{% endblock %}
+{% block content %}
+<div class="mb-7 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <p class="text-sm text-muted">Inward</p>
+    <h1 class="page-title">{{ inward.inward_no }}</h1>
+  </div>
+  <div class="flex gap-2">
+    <a href="{% url 'service:inward_cards' inward.pk %}" target="_blank" class="btn btn-primary">{% icon "printer" "size-4" %} Print job cards</a>
+    {% if can_inward %}<a href="{% url 'service:inward_new' %}" class="btn btn-secondary">{% icon "plus" "size-4" %} Another inward</a>{% endif %}
+  </div>
+</div>
+<div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+  <section class="card">
+    <div class="card-header"><h2 class="card-title">Box details</h2></div>
+    <dl class="card-body dl !grid-cols-1">
+      <div><dt>Sender</dt><dd>{{ inward.sender_name }} <span class="text-slate-400">· {{ inward.get_sender_type_display }}</span></dd></div>
+      <div><dt>Mobile</dt><dd><a href="tel:{{ inward.sender_mobile }}" class="text-brand-700">{{ inward.sender_mobile }}</a>{% if inward.sender_city %} · {{ inward.sender_city }}{% endif %}</dd></div>
+      <div><dt>Received</dt><dd>{{ inward.received_date|date:"d M Y" }} · {{ inward.no_of_boxes }} box{{ inward.no_of_boxes|pluralize:"es" }}</dd></div>
+      <div><dt>Courier</dt><dd>{{ inward.courier|default:"—" }}{% if inward.docket_lr_no %} · {{ inward.docket_lr_no }}{% endif %}</dd></div>
+      {% if inward.remarks %}<div><dt>Remarks</dt><dd>{{ inward.remarks }}</dd></div>{% endif %}
+      <div><dt>Entered by</dt><dd>{{ inward.created_by|default:"—" }} · {{ inward.created_at|date:"d M, H:i" }}</dd></div>
+    </dl>
+  </section>
+  <section class="card lg:col-span-2">
+    <div class="card-header"><h2 class="card-title">{{ jobs|length }} fan{{ jobs|length|pluralize }} — one job each</h2></div>
+    <ul class="divide-y divide-slate-100">{% for job in jobs %}<li>{% include "service/partials/job_row.html" %}</li>{% endfor %}</ul>
+  </section>
+</div>
+{% endblock %}

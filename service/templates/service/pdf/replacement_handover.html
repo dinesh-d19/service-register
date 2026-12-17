@@ -1,0 +1,45 @@
+{% extends "service/pdf/_manifest.html" %}
+{% comment %}Replacement Handover Manifest (28 Oct 2026): every approved replacement the store
+has to hand out or send on — to issue first, then issued and waiting to be packed and
+dispatched. One numbered row per job, its items (the parts, or the full fan) under it. No
+"Acme —" in the title: the logo says it.{% endcomment %}
+{% block columns %}
+  .job { width: 13%; }
+  .model { width: 26%; }
+  .type { width: 14%; }
+  .item { width: 34%; }
+{% endblock %}
+{% block body %}
+<div class="mhead">
+  <img src="{{ logo_wordmark_url }}" alt="Acme">
+  <div class="title">Replacement Handover Manifest</div>
+  <div style="width: 52pt"></div>
+</div>
+<div class="meta">
+  <div><div class="k">DATE</div><div class="v">{{ day|date:"d M Y" }}</div></div>
+  <div><div class="k">TOTAL REPLACEMENTS</div><div class="v">{{ rows|length }} job{{ rows|length|pluralize }}</div></div>
+</div>
+{% if rows %}
+<table class="list">
+  <thead><tr><th class="sl">Sl no.</th><th class="job">Job no.</th><th class="model">Model / fan</th><th class="type">Type</th><th class="item">Replacement item</th><th class="qty">Qty</th></tr></thead>
+  {% for r in rows %}{% with job=r.job n=r.lines|length %}
+  <tbody>
+  {% for name, qty in r.lines %}
+    <tr>
+      {% if forloop.first %}
+      <td class="sl" rowspan="{{ n }}">{{ forloop.parentloop.counter }}</td>
+      <td class="job" rowspan="{{ n }}">{{ job.display_no }}{% if job.priority == "urgent" %}<div class="muted">URGENT</div>{% endif %}</td>
+      <td class="model" rowspan="{{ n }}">{{ job.product }}<div class="muted">{{ job.inward.sender_name|capfirst }}</div></td>
+      <td class="type" rowspan="{{ n }}">{{ r.kind }}</td>
+      {% endif %}
+      <td class="item">{{ name|capfirst }}</td>
+      <td class="qty">{{ qty|floatformat:"-2" }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+  {% endwith %}{% endfor %}
+</table>
+{% else %}
+<p class="none">No approved replacements are waiting at the store.</p>
+{% endif %}
+{% endblock %}

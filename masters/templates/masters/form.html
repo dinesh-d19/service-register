@@ -1,0 +1,48 @@
+{% extends "layouts/app.html" %}
+{% block title %}{% if obj %}{{ obj }}{% else %}Add {{ master.singular }}{% endif %}{% endblock %}
+{% block width %}max-w-3xl{% endblock %}
+{% block content %}
+<a href="{% url 'masters:list' kind %}" class="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-slate-700">{% icon "chevron-left" "size-4" %} {{ master.title }}</a>
+<h1 class="mb-5 page-title">{% if obj %}{{ obj }}{% else %}Add {{ master.singular }}{% endif %}</h1>
+{% if kind == "spares" and obj.needs_review %}
+<div class="mb-4 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+  {% icon "sparkles" "size-5 shrink-0 text-amber-600" %}
+  <p>Auto-learned{% if obj.learned_from %} — first typed by a technician for <b>{{ obj.learned_from }}</b>{% endif %}. The category and code were guessed: check the name, category, rack and rate, then <b>Save</b> to mark it reviewed.</p>
+</div>
+{% endif %}
+<form method="post" class="card card-body">
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="mb-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+    {% for field in form.visible_fields %}
+      {% if field.name == "compatible_models" %}
+      <div class="sm:col-span-2" x-data>
+        <div class="flex items-center justify-between"><span class="label">Compatible fan models</span>
+          <span class="flex gap-3 text-xs font-medium text-brand-700">
+            <button type="button" @click="$root.querySelectorAll('input[type=checkbox]').forEach(c => c.checked = true)">Select all</button>
+            <button type="button" @click="$root.querySelectorAll('input[type=checkbox]').forEach(c => c.checked = false)">Clear</button>
+          </span></div>
+        <div class="mt-2 grid max-h-64 grid-cols-1 gap-1 overflow-y-auto rounded-xl p-2 ring-1 ring-slate-200 sm:grid-cols-2">
+          {% for choice in field %}<label class="flex items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-slate-50">{{ choice.tag }} {{ choice.choice_label }}</label>{% endfor %}
+        </div>
+        <p class="mt-1 text-xs text-muted">{{ field.help_text }}</p>
+      </div>
+      {% elif field.name == "is_active" %}
+      <div class="sm:col-span-2">{{ field.as_field_group }}</div>
+      {% else %}{{ field.as_field_group }}{% endif %}
+    {% endfor %}
+  </div>
+  <div class="mt-8 flex justify-end gap-2">
+    <a href="{% url 'masters:list' kind %}" class="btn btn-secondary">Cancel</a>
+    <button class="btn btn-primary">Save</button>
+  </div>
+</form>
+{% if obj and master.deletable %}
+<form method="post" action="{% url 'masters:delete' kind obj.pk %}" class="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-rose-100 bg-rose-50/60 p-4"
+      onsubmit="return confirm('Delete {{ obj|escapejs }}? This cannot be undone.')">
+  {% csrf_token %}
+  <p class="text-sm text-rose-800">Delete this {{ master.singular }}. Only possible if no job uses it — otherwise untick "Is active" to hide it.</p>
+  <button class="btn btn-danger-soft shrink-0">{% icon "trash" "size-4" %} Delete</button>
+</form>
+{% endif %}
+{% endblock %}

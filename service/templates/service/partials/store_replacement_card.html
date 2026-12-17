@@ -1,0 +1,40 @@
+{% load ui %}
+{% comment %}An unrepairable fan the technician marked for replacement, as a store task card at
+the top of To issue. Since 26 Oct 2026 it reads like a spares card (fan, owner, one row per
+part with its qty) with a "Replacement" tag on top and a violet card, so it can't be taken for
+a spares issue. A whole fan is one row, "Entire fan". Issue replacement (the parts, or choose
+the fan handed out) / Out of stock (hold). Compact like the spares card (27 Oct 2026).{% endcomment %}
+<article class="card flex flex-col overflow-hidden border-violet-200 bg-gradient-to-b from-violet-100 to-violet-50 ring-1 ring-violet-200/80 {% if job.priority == 'urgent' %}border-l-4 border-l-rose-500 ring-2 ring-rose-300{% endif %}">
+  <a href="{% url 'service:job_detail' job.pk %}" class="block flex-1 p-4">
+    <div class="flex items-center justify-between gap-3">
+      <p class="flex items-center gap-2 text-xs font-semibold tracking-wide text-violet-900/70">{{ job.display_no }} {% urgent_badge job %}</p>
+      <span class="shrink-0 rounded-full bg-violet-600 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">Replacement</span>
+    </div>
+    <p class="mt-1 truncate text-[15px] font-bold leading-snug text-slate-900">{{ job.product }}</p>
+    <p class="truncate text-sm text-muted">{{ job.inward.sender_name }} · requested {{ job.status_changed_at|ago }}</p>
+    {% include "service/partials/store_owner_tags.html" with tech=job.assigned_technician %}
+    <ul class="mt-3 space-y-1">
+      {% with slip=job.active_receipt %}
+      {% if slip.is_replacement and slip.lines.all %}
+      {% for l in slip.lines.all %}
+      <li class="flex items-center justify-between gap-3 rounded-lg bg-white/90 px-3 py-1.5 ring-1 ring-inset ring-violet-100">
+        <span class="min-w-0"><span class="block truncate text-sm font-semibold">{{ l.spare.spare_name }}</span>
+          {% if l.spare.rack_location %}<span class="block text-xs text-muted">Rack <b class="font-semibold text-slate-700">{{ l.spare.rack_location }}</b></span>{% endif %}</span>
+        <span class="shrink-0 text-sm font-bold tabular-nums text-slate-900">× {{ l.qty_approved|default:l.qty_required|qty }}</span>
+      </li>
+      {% endfor %}
+      {% else %}
+      <li class="flex items-center justify-between gap-3 rounded-lg bg-white/90 px-3 py-1.5 ring-1 ring-inset ring-violet-100">
+        <span class="min-w-0 truncate text-sm font-semibold">{% if job.replaces_part %}{{ job.replacement_part_name }}{% else %}Entire fan · {{ job.product }}{% endif %}</span>
+        <span class="shrink-0 text-sm font-bold tabular-nums text-slate-900">× 1</span>
+      </li>
+      {% endif %}
+      {% endwith %}
+    </ul>
+    {% if job.replacement_remarks %}<p class="mt-1.5 text-xs italic text-slate-600">“{{ job.replacement_remarks }}”</p>{% endif %}
+  </a>
+  <div class="flex flex-wrap gap-2 border-t border-violet-200/80 p-3">
+    <button hx-get="{% url 'service:replacement_issue' job.pk %}" hx-target="#modal" class="btn btn-primary min-w-fit flex-1 gap-1.5 whitespace-nowrap px-2 py-3 text-sm min-[400px]:px-3 min-[400px]:text-[15px] md:py-2.5 md:text-sm">{% icon "check-circle" "size-4 min-[400px]:size-5" %} Issue replacement</button>
+    <button hx-get="{% url 'service:replacement_shortage' job.pk %}" hx-target="#modal" class="btn btn-stock min-w-fit flex-1 gap-1.5 whitespace-nowrap px-2 py-3 text-sm min-[400px]:px-3 min-[400px]:text-[15px] md:py-2.5 md:text-sm">{% icon "exclamation-triangle" "size-4 min-[400px]:size-5" %} Out of stock</button>
+  </div>
+</article>

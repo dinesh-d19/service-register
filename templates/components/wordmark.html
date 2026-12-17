@@ -1,0 +1,11 @@
+{% load static %}{% comment %}
+"Acme Service" wordmark with the technician standing beside its last "e" (13 Oct 2026).
+Usage:
+  {% include "components/wordmark.html" with cls="text-lg" tone="text-slate-400" %}
+`cls` sizes the text (the technician scales with it — everything is in em, see .fz-wordmark in
+assets/tailwind.css); `tone` colours "Service" (slate-400 on white, slate-500 on a tint).
+The technician is static/img/technician.png, cut straight out of the approved reference image
+(transparent background) — use it as is, don't redraw it. Decoration only (empty alt,
+aria-hidden): the wordmark still reads "Acme Service".
+{% endcomment %}
+<span class="fz-wordmark font-extrabold tracking-tight {{ cls|default:'text-lg' }}">Acme<span class="font-semibold {{ tone|default:'text-slate-400' }}"> Servic<span class="fz-e">e<img class="fz-mascot" src="{% static 'img/technician.png' %}" alt="" aria-hidden="true" draggable="false"></span></span></span>

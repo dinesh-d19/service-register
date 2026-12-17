@@ -1,0 +1,27 @@
+{% load ui %}<div x-data="combo" class="relative" @click.outside="open && close()">
+  <select name="{{ widget.name }}" x-ref="select" tabindex="-1" class="sr-only" {% if widget.attrs.id %}id="{{ widget.attrs.id }}_select"{% endif %} {% if widget.required %}required{% endif %}>{% for group_name, group_choices, group_index in widget.optgroups %}{% for option in group_choices %}
+    <option value="{{ option.value|stringformat:'s' }}"{% if option.selected %} selected{% endif %}{% for k, v in option.attrs.items %}{% if k != 'selected' %} {{ k }}="{{ v }}"{% endif %}{% endfor %}>{{ option.label }}</option>{% endfor %}{% endfor %}
+  </select>
+  <div class="relative">
+    <input type="text" autocomplete="off" x-model="query" {% if widget.attrs.id %}id="{{ widget.attrs.id }}"{% endif %}
+           {% if widget.attrs.data_focus %}data-focus{% endif %}
+           placeholder="{{ widget.attrs.placeholder|default:'Type to search…' }}"
+           @focus="openList()" @input="open = true; active = 0"
+           @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)"
+           @keydown.enter.prevent="open && choose(filtered[active])" @keydown.escape.stop="close()" @keydown.tab="open && filtered.length && query && choose(filtered[active])"
+           class="{{ widget.attrs.class }} pr-8">
+    <span class="pointer-events-none absolute inset-y-0 right-2 flex items-center text-slate-400">{% icon "chevron-down" "size-4" %}</span>
+  </div>
+  <ul x-show="open" x-cloak x-ref="list" x-transition.opacity.duration.100ms
+      class="absolute z-40 mt-1 max-h-64 w-full min-w-56 overflow-auto rounded-xl bg-white py-1 text-sm shadow-lg ring-1 ring-slate-900/10">
+    <template x-for="(o, i) in filtered" :key="o.value">
+      <li @mousedown.prevent="choose(o)" @mouseenter="active = i"
+          :class="i === active ? 'bg-brand-50 text-brand-900' : 'text-slate-700'"
+          class="cursor-pointer px-3 py-2">
+        <span x-text="o.label"></span>
+        <span x-show="o.hint" x-text="o.hint" class="ml-1 text-xs text-slate-400"></span>
+      </li>
+    </template>
+    <li x-show="!filtered.length" class="px-3 py-2 text-slate-400">No match</li>
+  </ul>
+</div>

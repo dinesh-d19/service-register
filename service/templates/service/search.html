@@ -1,0 +1,12 @@
+{% extends "layouts/app.html" %}
+{% block title %}Search{% endblock %}
+{% block width %}max-w-xl{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title="Search" subtitle="Job number (or just its last digits), inward number, mobile or name." %}
+{# A search that opened nothing (roles with no job list of their own to search). #}
+{% if q %}<p class="mb-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">Nothing found for “{{ q }}”. Search by job number or inward number.</p>{% endif %}
+<form action="{% url 'search' %}" class="flex gap-2">
+  <input type="search" name="q" value="{{ q }}" autofocus placeholder="e.g. 123 or 90000…" class="field py-3">
+  <button class="btn btn-primary">Search</button>
+</form>
+{% endblock %}

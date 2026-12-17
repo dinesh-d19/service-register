@@ -1,0 +1,42 @@
+{% load ui %}
+{% if spares %}
+<div class="fit-scroll relative overflow-x-auto">{# relative: keeps the sr-only header inside the scroller #}
+  <table class="w-full text-sm">
+    <thead>
+      <tr class="border-b border-slate-200/80 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">
+        <th class="py-3 pl-5 pr-3">Name</th>
+        <th class="px-3 py-3">Category</th>
+        <th class="px-3 py-3">Source</th>
+        <th class="px-3 py-3">Rack</th>
+        <th class="px-3 py-3 text-right">Rate</th>
+        <th class="py-3 pl-3 pr-5 text-right"><span class="sr-only">Actions</span></th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-100">
+      {% for s in spares %}
+      <tr class="transition hover:bg-slate-50/80 {% if not s.is_active %}text-slate-400{% endif %}">
+        <td class="py-3 pl-5 pr-3">
+          <div class="flex items-center gap-2">
+            <span class="font-medium {% if s.is_active %}text-slate-900{% endif %}">{{ s.spare_name }}</span>
+            {% if s.needs_review %}<span class="rounded-full bg-amber-100 px-1.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800" title="Auto-learned — check and save">Review</span>{% endif %}
+            {% if not s.is_active %}<span class="rounded-full bg-slate-100 px-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">Archived</span>{% endif %}
+          </div>
+          {% if s.uses %}<p class="text-xs text-muted">Used on {{ s.uses }} receipt line{{ s.uses|pluralize }}</p>{% endif %}
+        </td>
+        <td class="whitespace-nowrap px-3 py-3"><span class="chip">{{ s.get_category_display }}</span></td>
+        <td class="whitespace-nowrap px-3 py-3">
+          {% if s.source == "manual" %}<span class="inline-flex items-center gap-1 rounded-full bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-600 ring-1 ring-slate-200">{% icon "pencil-square" "size-3.5" %} Manual entry</span>
+          {% else %}<span class="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700 ring-1 ring-violet-200" title="{% if s.learned_from %}First typed for {{ s.learned_from }}{% endif %}">{% icon "sparkles" "size-3.5" %} {{ s.get_source_display }}</span>{% endif %}
+        </td>
+        <td class="whitespace-nowrap px-3 py-3 font-mono text-xs">{{ s.rack_location|default:"—" }}</td>
+        <td class="whitespace-nowrap px-3 py-3 text-right tabular-nums">{% if s.standard_rate is not None %}{{ s.standard_rate|inr }}{% else %}<span class="text-slate-400">—</span>{% endif %}</td>
+        <td class="py-3 pl-3 pr-5 text-right"><a href="{% url 'masters:edit' 'spares' s.pk %}" class="inline-flex size-8 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-900" title="Edit {{ s.spare_name }}" aria-label="Edit {{ s.spare_name }}">{% icon "pencil-square" "size-4" %}</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "components/pagination.html" with hx_target="#rows" %}
+{% else %}
+{% include "components/empty.html" with icon_name="cube" title="No spare parts match" text="Try another search or status — or add the part." %}
+{% endif %}

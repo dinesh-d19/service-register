@@ -1,0 +1,10 @@
+{% if form.non_field_errors %}<div class="mb-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ form.non_field_errors }}</div>{% endif %}
+<div class="grid grid-cols-2 gap-2">
+  {% for choice in form.response %}
+  <label class="flex cursor-pointer items-center justify-center gap-2 rounded-xl p-3 text-sm font-medium ring-1 ring-slate-200 has-[:checked]:ring-2 {% if forloop.first %}has-[:checked]:bg-emerald-50 has-[:checked]:ring-emerald-500{% else %}has-[:checked]:bg-rose-50 has-[:checked]:ring-rose-500{% endif %}">
+    {{ choice.tag }} {{ choice.choice_label }}
+  </label>
+  {% endfor %}
+</div>
+{% for e in form.response.errors %}<p class="mt-1 text-xs text-rose-600">{{ e }}</p>{% endfor %}
+<div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">{{ form.responded_on.as_field_group }}{{ form.remarks.as_field_group }}</div>

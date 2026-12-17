@@ -1,0 +1,50 @@
+{% extends "layouts/app.html" %}
+{% block title %}Dispatch desk{% endblock %}
+{% block content %}
+<div class="mb-5">
+  <p class="page-eyebrow">Packed &amp; ready fans from the workshop. Tick the fans going in this box — several for the same sender can leave together.</p>
+  <h1 class="page-title mt-1">Dispatch desk</h1>
+</div>
+<form method="post" novalidate class="grid grid-cols-1 gap-6 lg:grid-cols-5"
+      x-data="{ picked: {{ selected|length }},
+                count() { this.picked = this.$root.querySelectorAll('input[name=jobs]:checked').length } }"
+      @change="count()">
+  {% csrf_token %}
+  <div class="space-y-4 lg:col-span-3">
+    {% for g in groups %}
+    <section class="card overflow-hidden" x-data="{ all: false }">
+      <div class="card-header">
+        <div class="min-w-0"><p class="card-title truncate">{{ g.name }}</p><p class="text-xs text-muted">{{ g.mobile }}{% if g.city %} · {{ g.city }}{% endif %}</p></div>
+        <button type="button" class="btn btn-secondary btn-sm shrink-0"
+                @click="$el.closest('section').querySelectorAll('input[name=jobs]').forEach(c => c.checked = true); count()">Send all {{ g.jobs|length }}</button>
+      </div>
+      <ul class="divide-y divide-slate-100">
+        {% for job in g.jobs %}
+        <li><label class="flex cursor-pointer items-center gap-3 px-4 py-3 hover:bg-slate-50 has-[:checked]:bg-brand-50/60">
+          <input type="checkbox" name="jobs" value="{{ job.pk }}" {% if job.pk in selected %}checked{% endif %} class="size-5 rounded border-slate-300 text-brand-600">
+          <span class="min-w-0 flex-1"><span class="block text-sm font-medium">{{ job.display_no }} · {{ job.product }}</span>
+            <span class="block text-xs text-muted">{{ job.get_current_status_display }} · in {{ job.age_days }} days</span></span>
+          {% job_status job %}
+        </label></li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% empty %}
+    <div class="card">{% include "components/empty.html" with icon_name="truck" title="Nothing ready to dispatch" text="Fans appear here once repaired, or when marked to return unrepaired." %}</div>
+    {% endfor %}
+  </div>
+
+  <div class="lg:col-span-2">
+    <section class="card lg:sticky lg:top-20">
+      <div class="card-header"><h2 class="card-title">Consignment</h2><span class="chip" x-text="picked + ' fan' + (picked === 1 ? '' : 's')"></span></div>
+      <div class="card-body">
+        {% if form.non_field_errors %}<div class="mb-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ form.non_field_errors }}</div>{% endif %}
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+          {% for field in form.visible_fields %}{{ field.as_field_group }}{% endfor %}
+        </div>
+        <button class="btn btn-primary btn-lg mt-6 w-full" :disabled="!picked">{% icon "truck" "size-5" %} Complete Dispatch</button>
+      </div>
+    </section>
+  </div>
+</form>
+{% endblock %}

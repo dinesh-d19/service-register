@@ -1,0 +1,46 @@
+{% extends "layouts/app.html" %}
+{% block title %}Help{% endblock %}
+{% block width %}max-w-4xl{% endblock %}
+{% block content %}
+{% comment %}Help (14 Oct 2026, simplified): the fan's journey in seven short steps — who does it and
+which button — a few tips, and who to ask (Yuga or Dinesh).{% endcomment %}
+<div class="mb-6">
+  <p class="page-eyebrow">How the service register works</p>
+  <h1 class="page-title mt-1">Help</h1>
+</div>
+
+<section class="card p-5">
+  <h2 class="card-title">The journey of one fan</h2>
+  <ol class="mt-4 space-y-3 text-sm">
+    {% for who, step, how in steps %}
+    <li class="flex gap-3">
+      <span class="section-tile size-8 shrink-0 rounded-xl text-xs font-bold">{{ forloop.counter }}</span>
+      <div><p class="font-semibold">{{ step }} <span class="font-normal text-muted">· {{ who }}</span></p><p class="text-muted">{{ how }}</p></div>
+    </li>
+    {% endfor %}
+  </ol>
+  <div class="mt-5 rounded-2xl bg-orange-50/70 p-4 ring-1 ring-orange-100">
+    <p class="text-sm font-semibold text-orange-900">Can't be repaired?</p>
+    <ul class="mt-2 space-y-1.5 text-sm">
+      {% for name, how in unrepairable %}<li><b class="font-semibold text-slate-800">{{ name }}</b> <span class="text-muted">— {{ how }}</span></li>{% endfor %}
+    </ul>
+  </div>
+</section>
+
+<div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+  <section class="card p-5">
+    <h2 class="card-title">Handy tips</h2>
+    <ul class="mt-3 list-disc space-y-1.5 pl-5 text-sm text-muted">
+      <li>Press <b class="text-slate-700">Ctrl + K</b> to search by job number, mobile or name.</li>
+      <li>On hold keeps the fan's place — it comes back to the same step.</li>
+      <li>Nothing is deleted. Mistakes are cancelled with a reason.</li>
+      <li><b class="text-slate-700">Coordinators:</b> the fans you enter are your queue. <b class="text-slate-700">🔒 My Queue</b> (top right) shows only yours. When your teammate is away, tap <b class="text-slate-700">🔓 All</b> and use <b class="text-slate-700">⚡ Take Over Job</b> on the ones you handle.</li>
+    </ul>
+  </section>
+  <section class="card p-5">
+    <h2 class="card-title">Any doubts?</h2>
+    <p class="mt-3 text-sm text-muted">Please reach out to <b class="text-slate-700">Yuga</b> or <b class="text-slate-700">Dinesh</b>.</p>
+    <p class="mt-2 text-sm font-semibold text-brand-700">Why fear when they are here! 😊</p>
+  </section>
+</div>
+{% endblock %}

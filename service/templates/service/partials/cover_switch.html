@@ -1,0 +1,19 @@
+{% load ui %}
+{% comment %}A coordinator's view (service/queue.py). Phones say "Mine" for room (20 Oct 2026).: My Queue shows their own (and shared)
+jobs; All shows everyone's, to cover for an absent teammate — tagged ON LEAVE COVERAGE, with
+Take Over Job.{% endcomment %}
+{% if queue.owner %}
+<form method="post" action="{% url 'service:queue_switch' %}" class="inline-flex">
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <input type="hidden" name="all" value="{% if queue.all %}0{% else %}1{% endif %}">
+  <div class="inline-flex rounded-xl bg-white p-1 shadow-xs ring-1 ring-slate-200" role="group" aria-label="Which jobs to show">
+    <button type="{% if queue.all %}submit{% else %}button{% endif %}" aria-pressed="{% if queue.all %}false{% else %}true{% endif %}"
+            title="Only your own jobs (and shared ones)"
+            class="inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-semibold transition sm:gap-1.5 sm:px-2.5 {% if not queue.all %}bg-slate-900 text-white shadow-sm{% else %}text-slate-600 hover:bg-slate-100{% endif %}">{% icon "lock-closed" "size-4" %}<span class="sm:hidden">Mine</span><span class="hidden sm:inline">My Queue</span></button>
+    <button type="{% if queue.all %}button{% else %}submit{% endif %}" aria-pressed="{% if queue.all %}true{% else %}false{% endif %}"
+            title="Everyone's jobs — to cover for an absent teammate"
+            class="inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-semibold transition sm:gap-1.5 sm:px-2.5 {% if queue.all %}bg-amber-400 text-amber-950 shadow-sm{% else %}text-slate-600 hover:bg-slate-100{% endif %}">{% icon "lock-open" "size-4" %}All</button>
+  </div>
+</form>
+{% endif %}

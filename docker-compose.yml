@@ -1,0 +1,28 @@
+# Development stack: Django runserver + Tailwind watcher. The SQLite file is db.sqlite3 in the
+# project folder (the .:/app mount), so it survives restarts.
+#   docker compose up -d
+name: fzservice-dev
+
+x-app: &app
+  build:
+    context: .
+    target: dev
+  image: fzservice:dev
+  env_file: .env
+  environment:
+    DJANGO_SETTINGS_MODULE: config.settings.dev
+    TZ: Asia/Kolkata
+  volumes:
+    - .:/app
+
+services:
+  web:
+    <<: *app
+    ports:
+      # Bound to all interfaces so phones on the office Wi-Fi can test the workbench screens.
+      - "${WEB_PORT:-8100}:8000"
+
+  tailwind:
+    <<: *app
+    command: tailwindcss -i assets/tailwind.css -o static/css/app.css --watch=always
+

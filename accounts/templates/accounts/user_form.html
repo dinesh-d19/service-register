@@ -1,0 +1,40 @@
+{% extends "layouts/app.html" %}
+{% block title %}{% if edited %}Edit {{ edited }}{% else %}Add user{% endif %}{% endblock %}
+{% block width %}max-w-2xl{% endblock %}
+{% block content %}
+<a href="{% url 'users:list' %}" class="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-slate-700">{% icon "chevron-left" "size-4" %} Users</a>
+{% include "components/page_header.html" with title=edited|default:"Add user" %}
+<form method="post" class="card card-body" autocomplete="off">
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="mb-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+    {{ form.username.as_field_group }}
+    {{ form.mobile.as_field_group }}
+    {{ form.first_name.as_field_group }}
+    {{ form.last_name.as_field_group }}
+  </div>
+  <fieldset class="mt-6">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <legend class="label">Roles</legend>
+      <a href="{% url 'users:roles' %}" class="text-xs font-semibold text-brand-700 hover:underline">+ Create New Role / Manage Feature Permissions</a>
+    </div>
+    <div class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+      {% for choice in form.roles %}{% with info=role_info|get_item:choice.data.value.value %}
+      <label class="flex cursor-pointer items-start gap-3 rounded-xl p-3 ring-1 ring-slate-200 has-[:checked]:bg-brand-50 has-[:checked]:ring-brand-500">
+        {{ choice.tag }}
+        <span class="min-w-0"><span class="block text-sm font-medium">{{ choice.choice_label }}</span>{% if info.description %}<span class="block text-xs text-muted">{{ info.description }}</span>{% endif %}</span>
+      </label>
+      {% endwith %}{% endfor %}
+    </div>
+    {% for e in form.roles.errors %}<p class="mt-1 text-xs text-rose-600">{{ e }}</p>{% endfor %}
+  </fieldset>
+  <div class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+    {{ form.password.as_field_group }}
+    <div class="sm:pt-6">{{ form.is_active.as_field_group }}</div>
+  </div>
+  <div class="mt-8 flex justify-end gap-2">
+    <a href="{% url 'users:list' %}" class="btn btn-secondary">Cancel</a>
+    <button class="btn btn-primary">Save user</button>
+  </div>
+</form>
+{% endblock %}

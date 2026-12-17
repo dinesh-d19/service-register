@@ -1,0 +1,62 @@
+{% load ui %}
+{% comment %}Workshop history (Repair completed / Dispatched), read-only: cards on phones, a compact
+table (job & model · technician & sender · repaired / status · spares used · links) from md.
+Once a fan is dispatched its clock stops: the Dispatched tab shows plain dates, no "… ago".
+  {% include "service/partials/workshop_history.html" with jobs=s.jobs key=s.key %}
+{% endcomment %}
+{% comment %}Phones: one card per job — job & model with a status pill, technician · sender (just the
+sender on the Dispatched tab), then when it was completed / dispatched and the billing badge.
+Tap opens the job. The table below takes over from md.{% endcomment %}
+<ul class="space-y-2 md:hidden">
+  {% for job in jobs %}
+  <li>
+    <a href="{% url 'service:job_detail' job.pk %}" class="block space-y-1.5 rounded-xl border border-slate-200/80 bg-white p-3 shadow-2xs">
+      <div class="flex items-start justify-between gap-2">
+        <p class="min-w-0 truncate text-sm font-bold text-slate-900">{{ job.display_no }} <span class="font-semibold text-slate-700">{{ job.product }}</span></p>
+        {% if key == "dispatched" %}
+        <span class="shrink-0 rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700 ring-1 ring-sky-200">🚚 Dispatched</span>
+        {% else %}
+        <span class="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200">✓ Completed</span>
+        {% endif %}
+      </div>
+      {# Dispatched: the sender only (no technician name); Repair completed: technician · sender. #}
+      <p class="truncate text-xs text-slate-500">{% if key != "dispatched" %}{% if job.repaired_by %}{{ job.repaired_by.get_full_name|default:job.repaired_by.username }}{% else %}—{% endif %} · {% endif %}{{ job.inward.sender_name }}</p>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="text-xs tabular-nums text-slate-600">{% if key == "dispatched" %}{% with dl=job.dispatch_lines.all|first %}{% date_time job.dispatched_on dl.dispatch.created_at %}{% endwith %}{% elif job.repair_completed_at %}{% date_time job.repair_completed_at %}{% else %}{% date_time job.status_changed_at %}{% endif %}</span>
+        {% billing_badge job %}
+      </div>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+<div class="card hidden overflow-x-auto md:block">
+  <table class="w-full min-w-[760px] text-sm">
+    <thead>
+      <tr class="border-b border-slate-200/80 bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+        <th scope="col" class="py-2.5 pl-4 pr-3">Job · Model</th>
+        <th scope="col" class="px-3 py-2.5">{% if key == "dispatched" %}Sender{% else %}Technician · Sender{% endif %}</th>
+        <th scope="col" class="px-3 py-2.5">Repaired · Status</th>
+        <th scope="col" class="px-3 py-2.5">Spares used</th>
+        <th scope="col" class="py-2.5 pl-3 pr-4 text-right">Open</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-100">
+      {% for job in jobs %}
+      <tr class="align-middle hover:bg-slate-50/70">
+        <td class="whitespace-nowrap py-2.5 pl-4 pr-3"><span class="font-bold text-slate-900">{{ job.display_no }}</span> <span class="text-slate-400">·</span> <span class="font-medium text-slate-700">{{ job.product }}</span></td>
+        <td class="whitespace-nowrap px-3 py-2.5 text-slate-600">{% if key != "dispatched" %}{% if job.repaired_by %}{{ job.repaired_by.get_full_name|default:job.repaired_by.username }}{% else %}—{% endif %} <span class="text-slate-400">·</span> {% endif %}{{ job.inward.sender_name }}</td>
+        <td class="whitespace-nowrap px-3 py-2.5">
+          {% if job.repair_completed_at %}<span class="font-semibold text-emerald-700" title="{{ job.repair_completed_at|date:'d M Y, H:i' }}">✓ Repaired {% if key == "dispatched" %}{{ job.repair_completed_at|date:"d M Y" }}{% else %}{{ job.repair_completed_at|ago }}{% endif %}</span>{% else %}<span class="text-slate-500">{% if job.current_status == "replacement_pending" or job.current_status == "replacement_requested" or job.replacement_product %}Unrepairable · replacement{% else %}No repair needed{% endif %}</span>{% endif %}
+          <span class="block text-xs text-muted">{% if key == "dispatched" %}✈ Dispatched {{ job.dispatched_on|date:"d M Y" }}{% if job.current_status == "closed" %} · closed{% endif %}{% elif job.current_status == "repair_completed" %}Waiting for store packing{% elif job.current_status == "replacement_pending" %}Replacement · awaiting desk approval{% elif job.current_status == "replacement_requested" %}Replacement approved · at store{% elif job.current_status == "replacement_issued" %}Replacement issued · to pack{% elif job.current_status == "packed" %}Packed · desk review{% else %}Ready for dispatch · with logistics{% endif %}</span>
+        </td>
+        <td class="max-w-64 px-3 py-2.5 text-xs text-slate-600">{% with r=job.current_receipt %}{% if r %}{% for l in r.lines.all %}{% if l.qty_issued %}{{ l.spare.spare_name }} ×{{ l.qty_consumed|qty }}{% if not forloop.last %}, {% endif %}{% endif %}{% empty %}—{% endfor %}{% else %}—{% endif %}{% endwith %}</td>
+        <td class="whitespace-nowrap py-2.5 pl-3 pr-4 text-right text-xs font-semibold">
+          <a href="{% url 'service:job_detail' job.pk %}" class="text-brand-700 hover:underline">Job history</a>
+          <span class="mx-1 text-slate-300">|</span>
+          <a href="{% url 'service:job_sheet' job.pk %}" target="_blank" class="text-brand-700 hover:underline">Job sheet PDF</a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

@@ -1,0 +1,166 @@
+{% extends "layouts/app.html" %}
+{% load ui %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+{% comment %}The one overview page (Dashboard and Reports merged, 13 Oct 2026). Top to bottom:
+headline numbers → open fans by step (+ technicians, warranty mix) → 8-week trend (+ recent
+activity) → the detailed reports (managers). Day-to-day desk work lives on the Desk.{% endcomment %}
+
+<div class="mb-5 flex flex-wrap items-end justify-between gap-3">
+  <div>
+    <p class="page-eyebrow">The whole workshop at a glance · live, with 30-day figures where noted</p>
+    <h1 class="page-title mt-1">Dashboard</h1>
+  </div>
+  <a href="{% url 'service:desk' %}?status=all" class="btn btn-secondary">{% icon "clipboard-document-list" "size-4" %} All jobs</a>
+</div>
+
+{# ---------- Headline numbers ---------- #}
+<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+  {% for k in metrics %}
+  {% if k.url %}<a href="{{ k.url }}" class="card group p-4 transition hover:ring-brand-200">{% else %}<div class="card p-4">{% endif %}
+    <p class="text-xs font-medium text-muted">{{ k.label }}</p>
+    <p class="mt-1 text-3xl font-bold tabular-nums {{ k.tone|default:'text-slate-900' }}">{{ k.value }}{% if k.unit %}<span class="ml-0.5 text-base font-medium text-slate-400">{{ k.unit }}</span>{% endif %}</p>
+    {% if k.delta %}<p class="mt-1 truncate text-[11px] font-medium {{ k.delta.1 }}">{{ k.delta.0 }}</p>{% endif %}
+  {% if k.url %}</a>{% else %}</div>{% endif %}
+  {% endfor %}
+</div>
+
+{# ---------- Open fans by step · technicians · warranty mix ---------- #}
+<div class="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-3">
+  <section class="card lg:col-span-2">
+    <div class="card-header">
+      <h2 class="card-title">Open fans by step</h2>
+      <span class="muted">{{ open_total }} open · click a row for the jobs</span>
+    </div>
+    <div class="card-body">
+      <div class="grid grid-cols-[9rem_1fr_auto] gap-x-4 sm:grid-cols-[11rem_1fr_auto]">
+        <p class="pb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">Step</p>
+        <p class="pb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">Fans</p>
+        <p class="pb-2 text-right text-[11px] font-semibold uppercase tracking-wider text-muted" title="Days since the oldest fan in this step was received">Oldest</p>
+        {% for p in pipeline %}
+        <a href="/desk/?step={{ p.key }}" class="group col-span-3 grid grid-cols-subgrid items-center rounded-xl py-1 hover:bg-slate-50" title="{{ p.label }}: {{ p.count }} fan{{ p.count|pluralize }}">
+          <span class="flex items-center gap-2 pl-1 text-sm font-medium text-slate-700 group-hover:text-slate-900">
+            <span class="size-2 shrink-0 rounded-full {% if p.tone == 'blue' %}bg-blue-500{% elif p.tone == 'amber' %}bg-amber-500{% elif p.tone == 'violet' %}bg-brand-500{% elif p.tone == 'pink' %}bg-pink-500{% elif p.tone == 'emerald' %}bg-emerald-500{% elif p.tone == 'orange' %}bg-orange-500{% else %}bg-rose-500{% endif %}"></span>
+            <span class="truncate">{{ p.label }}</span>
+          </span>
+          <span class="flex items-center gap-2.5">
+            {% if p.count %}
+            <span class="h-6 rounded-r-md rounded-l-sm border {% if p.tone == 'blue' %}border-blue-200 bg-blue-100{% elif p.tone == 'amber' %}border-amber-200 bg-amber-100{% elif p.tone == 'violet' %}border-brand-200 bg-brand-100{% elif p.tone == 'pink' %}border-pink-200 bg-pink-100{% elif p.tone == 'emerald' %}border-emerald-200 bg-emerald-100{% elif p.tone == 'orange' %}border-orange-200 bg-orange-100{% else %}border-rose-200 bg-rose-100{% endif %}"
+                  style="width: calc({% widthratio p.count pipeline_max 100 %}% * 0.85)"></span>
+            <b class="text-sm tabular-nums text-slate-900">{{ p.count }}</b>
+            {% else %}<span class="text-sm text-slate-300">—</span>{% endif %}
+          </span>
+          <span class="pr-2 text-right text-xs font-semibold tabular-nums {% if p.count %}{{ p.oldest|age_tone }}{% else %}text-slate-300{% endif %}">{% if p.count %}{{ p.oldest|days }}{% else %}—{% endif %}</span>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <div class="flex flex-col gap-5">
+    {# Technicians: open fans they picked up, repairs finished in 30 days #}
+    <section class="card">
+      <div class="card-header"><h2 class="card-title">Technicians</h2>
+        <span class="flex items-center gap-3 text-[11px] text-muted">
+          <span class="flex items-center gap-1"><span class="size-2.5 rounded-sm bg-brand-500"></span>Open</span>
+          <span class="flex items-center gap-1"><span class="size-2.5 rounded-sm bg-emerald-500"></span>Repaired · 30d</span>
+        </span>
+      </div>
+      <div class="card-body space-y-3">
+        {% for t in technicians %}
+        <div title="{{ t.name }}: {{ t.open }} open, {{ t.repaired }} repaired in 30 days">
+          <p class="text-sm font-medium text-slate-800">{{ t.name }}</p>
+          <div class="mt-1 space-y-1">
+            <div class="flex items-center gap-2"><span class="h-2.5 rounded-r-sm bg-brand-500" style="width: calc({% widthratio t.open tech_max 100 %}% * 0.8); min-width: {% if t.open %}3px{% else %}0{% endif %}"></span><span class="text-xs font-semibold tabular-nums text-slate-700">{{ t.open }}</span></div>
+            <div class="flex items-center gap-2"><span class="h-2.5 rounded-r-sm bg-emerald-500" style="width: calc({% widthratio t.repaired tech_max 100 %}% * 0.8); min-width: {% if t.repaired %}3px{% else %}0{% endif %}"></span><span class="text-xs font-semibold tabular-nums text-slate-700">{{ t.repaired }}</span></div>
+          </div>
+        </div>
+        {% empty %}<p class="muted">No technicians yet.</p>{% endfor %}
+      </div>
+    </section>
+
+    {# Warranty mix of fans received in 30 days #}
+    <section class="card p-4">
+      <p class="text-xs font-medium text-muted">Warranty mix · 30d</p>
+      {% if mix.received %}
+      <p class="mt-1 text-2xl font-bold tabular-nums">{{ mix.chargeable_pct }}% <span class="text-sm font-medium text-muted">chargeable</span></p>
+      <div class="mt-2 flex h-2.5 overflow-hidden rounded-full bg-emerald-500" role="img" aria-label="{{ mix.chargeable }} chargeable, {{ mix.warranty }} in warranty">
+        <span class="bg-amber-500" style="width: {{ mix.chargeable_pct }}%"></span>
+      </div>
+      <p class="mt-1.5 flex justify-between text-[11px] text-muted"><span><b class="text-slate-700">{{ mix.chargeable }}</b> chargeable</span><span><b class="text-slate-700">{{ mix.warranty }}</b> in warranty</span></p>
+      {% else %}<p class="mt-1 text-sm text-muted">No fans received in the last 30 days.</p>{% endif %}
+    </section>
+  </div>
+</div>
+
+{# ---------- 8-week trend · recent activity ---------- #}
+<div class="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-3">
+  <section class="card lg:col-span-2" x-data="{ tip: null }">
+    <div class="card-header">
+      <h2 class="card-title">Received vs dispatched, last 8 weeks</h2>
+      <div class="flex items-center gap-4 text-xs text-slate-600">
+        <span class="flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-brand-600"></span>Received</span>
+        <span class="flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-[#f59e0b]"></span>Dispatched</span>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="relative">
+        <div class="flex h-48 items-end gap-2 border-b border-slate-200 sm:gap-4">
+          {% for w in weeks %}
+          <div class="relative flex h-full flex-1 items-end justify-center gap-[2px]"
+               @mouseenter="tip = { label: 'Week of {{ w.label }}', r: {{ w.received }}, d: {{ w.dispatched }} }" @mouseleave="tip = null">
+            <span class="relative w-full max-w-7 rounded-t-[4px] bg-brand-600" style="height: {% widthratio w.received week_max 100 %}%; min-height: {% if w.received %}2px{% else %}0{% endif %}">{% if w.received %}<span class="absolute -top-4 left-1/2 -translate-x-1/2 text-[10px] font-semibold tabular-nums text-slate-600">{{ w.received }}</span>{% endif %}</span>
+            <span class="relative w-full max-w-7 rounded-t-[4px] bg-[#f59e0b]" style="height: {% widthratio w.dispatched week_max 100 %}%; min-height: {% if w.dispatched %}2px{% else %}0{% endif %}">{% if w.dispatched %}<span class="absolute -top-4 left-1/2 -translate-x-1/2 text-[10px] font-semibold tabular-nums text-slate-600">{{ w.dispatched }}</span>{% endif %}</span>
+          </div>
+          {% endfor %}
+        </div>
+        <div class="mt-2 flex gap-2 sm:gap-4">
+          {% for w in weeks %}<span class="flex-1 text-center text-[11px] text-muted">{{ w.label }}</span>{% endfor %}
+        </div>
+        <div x-show="tip" x-cloak class="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 rounded-xl bg-slate-900 px-3 py-2 text-xs text-white shadow-lg">
+          <p class="font-medium" x-text="tip?.label"></p>
+          <p class="mt-0.5 text-slate-300">Received <span class="font-semibold text-white" x-text="tip?.r"></span> · Dispatched <span class="font-semibold text-white" x-text="tip?.d"></span></p>
+        </div>
+      </div>
+      <details class="mt-4 text-sm"><summary class="cursor-pointer text-xs font-medium text-muted">Show as table</summary>
+        <table class="table mt-2"><thead><tr><th>Week of</th><th class="text-right">Received</th><th class="text-right">Dispatched</th></tr></thead>
+          <tbody>{% for w in weeks %}<tr><td>{{ w.label }}</td><td class="text-right tabular-nums">{{ w.received }}</td><td class="text-right tabular-nums">{{ w.dispatched }}</td></tr>{% endfor %}</tbody></table>
+      </details>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-header"><h2 class="card-title">Recent activity</h2><a href="{% url 'service:desk' %}?status=all" class="text-xs font-semibold text-brand-700 hover:underline">All jobs</a></div>
+    <ul class="divide-y divide-slate-100 px-2 pb-2">
+      {% for h in activity %}
+      <li>
+        <a href="{% url 'service:job_detail' h.job_unit_id %}" class="flex items-start gap-2.5 rounded-xl px-2 py-2 hover:bg-slate-50">
+          <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[11px] font-bold text-slate-600">{{ h.changed_by.first_name|default:"·"|first }}</span>
+          <span class="min-w-0 flex-1">
+            <span class="block truncate text-xs text-slate-800"><b>{{ h.job_unit.display_no }}</b> {{ h.job_unit.product }}</span>
+            <span class="block truncate text-xs text-muted">{% if h.is_note %}{{ h.remarks }}{% else %}→ {{ h.get_to_status_display }}{% endif %}</span>
+          </span>
+          <span class="shrink-0 text-[11px] text-muted" title="{{ h.changed_at|date:'d M Y, H:i' }} · {{ h.changed_by.first_name|default:'System' }}">{{ h.changed_at|ago }}</span>
+        </a>
+      </li>
+      {% empty %}<li class="px-2 py-3 text-sm text-muted">No activity yet.</li>{% endfor %}
+    </ul>
+  </section>
+</div>
+
+{# ---------- Detailed reports (managers) ---------- #}
+{% if reports %}
+<div class="mb-2.5 mt-6 flex items-center justify-between gap-3">
+  <h2 class="text-sm font-semibold text-slate-900">Reports</h2>
+  <a href="{% url 'reports:export' %}" class="btn btn-primary btn-sm rounded-xl">{% icon "arrow-down-tray" "size-4" %} Custom Excel export</a>
+</div>
+<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+  {% for slug, r in reports.items %}
+  <a href="{% url 'reports:report' slug %}" class="card group flex items-start gap-3 px-4 py-3 hover:ring-brand-200" title="{{ r.1 }}">
+    <span class="mt-0.5 text-brand-600">{% icon "document-text" %}</span>
+    <span class="min-w-0"><span class="block text-sm font-semibold group-hover:text-brand-700">{{ r.0 }}</span><span class="block truncate text-xs text-muted">{{ r.1 }}</span></span>
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

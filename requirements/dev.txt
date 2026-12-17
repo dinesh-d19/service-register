@@ -1,0 +1,5 @@
+-r base.txt
+pytest>=8
+pytest-django>=4.9
+django-debug-toolbar>=5
+ruff>=0.6

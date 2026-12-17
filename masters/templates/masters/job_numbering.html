@@ -1,0 +1,58 @@
+{% extends "layouts/app.html" %}
+{% block title %}Job numbering{% endblock %}
+{% block width %}max-w-3xl{% endblock %}
+{% block content %}
+{% comment %}Job number format (core/numbering.py): a letters-only prefix + the running number padded
+to N digits — FW00001. One continuous counter; an inward takes its first fan's number. The
+preview is worked out in the page from the prefix, padding and next number.{% endcomment %}
+<a href="{% url 'masters:index' %}" class="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-slate-700">{% icon "chevron-left" "size-4" %} Master data</a>
+<div class="mb-5">
+  <p class="page-eyebrow">How new job numbers are made. Existing jobs keep their numbers.</p>
+  <h1 class="page-title mt-1">Job numbering</h1>
+</div>
+
+<form method="post" class="space-y-5" autocomplete="off"
+      x-data="{
+        prefix: '{{ form.prefix.value|default:''|escapejs }}',
+        digits: {{ form.digits.value|default:5 }}, next: '{{ form.next_value.value|default:'' }}', upcoming: {{ upcoming }},
+        get preview() {
+          const n = parseInt(this.next, 10) > 0 ? parseInt(this.next, 10) : this.upcoming;
+          return this.prefix.trim().toUpperCase() + String(n).padStart(Number(this.digits), '0');
+        },
+      }">
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ form.non_field_errors }}</div>{% endif %}
+
+  <section class="card card-body">
+    <p class="text-xs font-semibold uppercase tracking-wider text-muted">Next job number</p>
+    <p class="mt-1 font-mono text-3xl font-bold tracking-tight text-slate-900" x-text="preview">{{ current }}</p>
+    <p class="mt-1 text-xs text-muted">Shown exactly like this on screens, job sheets and in the records. The inward number is its first fan's job number. The counter never restarts.</p>
+  </section>
+
+  <section class="card card-body grid grid-cols-1 gap-4 sm:grid-cols-2">
+    <div>
+      <label for="{{ form.prefix.id_for_label }}" class="label">{{ form.prefix.label }}</label>
+      <input type="text" name="prefix" id="{{ form.prefix.id_for_label }}" x-model="prefix" maxlength="6" placeholder="FW" class="{{ form.prefix.field.widget.attrs.class }} mt-1 font-mono uppercase">
+      {% for e in form.prefix.errors %}<p class="mt-1 text-xs text-rose-600">{{ e }}</p>{% endfor %}
+      <p class="mt-1 text-xs text-muted">{{ form.prefix.help_text }}</p>
+    </div>
+    <div>
+      <label for="{{ form.digits.id_for_label }}" class="label">{{ form.digits.label }}</label>
+      <select name="digits" id="{{ form.digits.id_for_label }}" x-model="digits" class="{{ form.digits.field.widget.attrs.class }} mt-1">
+        {% for value, label in form.digits.field.choices %}<option value="{{ value }}" {% if value|stringformat:'s' == form.digits.value|stringformat:'s' %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="sm:col-span-2">
+      <label for="{{ form.next_value.id_for_label }}" class="label">{{ form.next_value.label }}</label>
+      <input type="number" min="1" name="next_value" id="{{ form.next_value.id_for_label }}" x-model="next" placeholder="e.g. 1 or 1000" class="{{ form.next_value.field.widget.attrs.class }} mt-1 sm:w-48" onfocus="this.select()">
+      {% for e in form.next_value.errors %}<p class="mt-1 text-xs text-rose-600">{{ e }}</p>{% endfor %}
+      <p class="mt-1 text-xs text-muted">{{ form.next_value.help_text }}</p>
+    </div>
+  </section>
+
+  <div class="flex justify-end gap-2">
+    <a href="{% url 'masters:index' %}" class="btn btn-secondary">Cancel</a>
+    <button class="btn btn-primary">Save numbering</button>
+  </div>
+</form>
+{% endblock %}

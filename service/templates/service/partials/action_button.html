@@ -1,0 +1,11 @@
+{% load ui %}
+{% if a.post %}
+{# Posted through HTMX: back on this page = a refresh, no extra history entry (23 Oct 2026). #}
+<form method="post" action="{{ a.url }}" hx-post="{{ a.url }}" hx-disabled-elt="find button" class="contents">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}">
+  <button class="btn {{ a.style }} {{ extra_class }}">{% icon a.icon "size-4" %} {{ a.label }}</button>
+</form>
+{% elif a.modal %}
+<button type="button" hx-get="{{ a.url }}" hx-target="#modal" class="btn {{ a.style }} {{ extra_class }}">{% icon a.icon "size-4" %} {{ a.label }}</button>
+{% else %}
+<a href="{{ a.url }}" {% if a.new_tab %}target="_blank"{% endif %} class="btn {{ a.style }} {{ extra_class }}">{% icon a.icon "size-4" %} {{ a.label }}</a>
+{% endif %}

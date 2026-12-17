@@ -1,0 +1,95 @@
+{% load ui %}
+{% if request.htmx %}<input type="hidden" name="sort" id="sort-input" value="{{ sort }}" hx-swap-oob="true"><input type="hidden" name="per" id="per-input" value="{{ per }}" hx-swap-oob="true">{% endif %}
+<div class="card overflow-clip">
+  {% if jobs %}
+  {# Phones, tablets and narrow laptops: cards #}
+  {# Cards below 1200px wide, the table from there (laptops at 150% scaling are ~1280). #}
+  <ul class="space-y-1 p-2 min-[1200px]:hidden">
+    {% for job in jobs %}<li>{% include "service/partials/job_row.html" with show_progress=True %}</li>{% endfor %}
+  </ul>
+  {# Larger screens: table — Job · Model · Sender · Status · Warranty · Progress · Age #}
+  <div class="hidden overflow-x-auto min-[1200px]:block">
+    <table class="w-full text-sm">
+      <thead>
+        {% comment %}Each heading sorts the whole filtered list (server side, so paging stays
+        right): click once for A–Z / low–high, again to reverse. Age starts newest first.{% endcomment %}
+        <tr class="border-y border-slate-200/80 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">
+          {% for c in columns %}
+          <th scope="col" class="py-3 {% if forloop.first %}pl-5 pr-3{% elif forloop.last %}pl-3 pr-5 text-right{% else %}px-3{% endif %}"
+              aria-sort="{% if c.active %}{% if c.desc %}descending{% else %}ascending{% endif %}{% else %}none{% endif %}">
+            <a href="{% querystring sort=c.next page=None %}" hx-get="{% querystring sort=c.next page=None %}" hx-target="#job-results" hx-push-url="true"
+               class="group/sort inline-flex items-center gap-1.5 uppercase hover:text-slate-900 {% if c.active %}text-slate-900{% endif %}"
+               title="Sort by {{ c.label|lower }}">
+              {{ c.label }}
+              {% if c.active %}<span class="text-emerald-700">{% if c.desc %}{% icon "chevron-down" "size-3.5" %}{% else %}{% icon "chevron-up" "size-3.5" %}{% endif %}</span>
+              {% else %}<span class="text-slate-300 group-hover/sort:text-slate-500">{% icon "arrows-up-down" "size-3.5" %}</span>{% endif %}
+            </a>
+          </th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for job in jobs %}
+        <tr class="cursor-pointer transition even:bg-slate-50/70 hover:bg-brand-50/60" onclick="location.href='{% url 'service:job_detail' job.pk %}'">
+          <td class="whitespace-nowrap py-3.5 pl-5 pr-3 align-middle">
+            <a href="{% url 'service:job_detail' job.pk %}" class="font-bold text-slate-900 hover:text-brand-700">{{ job.display_no }}</a>
+            {% if job.priority == "urgent" %}<span class="ml-1">{% urgent_badge job %}</span>{% endif %}
+            {% coverage_tag job as covered %}{% if covered %}<div class="mt-1">{{ covered }}</div>{% endif %}
+            <div class="text-xs text-muted" title="Inward date (entry); received {{ job.inward.received_date|date:'d M Y' }}">{{ job.inward.inward_date|date:"d M Y" }}</div>
+          </td>
+          <td class="px-3 py-3.5 align-middle"><div class="font-semibold text-slate-800">{{ job.product }}</div><div class="max-w-48 truncate text-xs text-muted">{{ job.reported_issue }}</div></td>
+          <td class="px-3 py-3.5 align-middle"><div class="max-w-44 truncate text-slate-700">{{ job.inward.sender_name }}</div><div class="whitespace-nowrap text-xs text-muted">{{ job.inward.sender_mobile }}{% if job.inward.sender_city %} · {{ job.inward.sender_city }}{% endif %}</div></td>
+          <td class="px-3 py-3.5 align-middle">{% job_status job %}
+            {% if can_approve and job.current_status == "replacement_pending" %}
+            {# Replacement asked for by the technician: approve it from the row. #}
+            <p class="mt-1 text-[11px] text-violet-900">Requested item: <b>{{ job.replacement_item }}</b>{% if job.replacement_remarks %} · “{{ job.replacement_remarks|truncatechars:60 }}”{% endif %}{% if job.has_slip %} · <a href="{% url 'service:job_receipt_pdf' job.pk %}" target="_blank" onclick="event.stopPropagation()" class="font-semibold underline-offset-2 hover:underline">📥 Download receipt PDF</a>{% endif %}</p>
+            {% if job.needs_payment %}{# chargeable: the window takes the payment first #}
+            <button type="button" hx-get="{% url 'service:replacement_payment' job.pk %}" hx-target="#modal" onclick="event.stopPropagation()"
+                    class="mt-1.5 block rounded-lg bg-violet-700 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm transition hover:bg-violet-800">Approve replacement</button>
+            {% else %}
+            <form method="post" action="{% url 'service:approve_replacement' job.pk %}" class="mt-1.5" onclick="event.stopPropagation()">{% csrf_token %}
+              <input type="hidden" name="next" value="{{ request.get_full_path }}">
+              <button class="rounded-lg bg-violet-700 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm transition hover:bg-violet-800">Approve replacement</button>
+            </form>
+            {% endif %}
+            {% endif %}
+            {% comment %}The desk's next step right in the row (19 Oct 2026): each opens the same
+            window as on the job page and comes back to this list.{% endcomment %}
+            {% if can_approve and job.current_status == "spares_requested" or can_approve and job.current_status == "payment_received" %}
+            <button type="button" hx-get="{% url 'service:receipt' job.pk %}" hx-target="#modal" onclick="event.stopPropagation()"
+                    class="mt-1.5 block rounded-lg bg-amber-500 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm transition hover:bg-amber-600">Approve spares</button>
+            {% elif can_estimate and job.current_status == "awaiting_estimate_approval" %}
+            <button type="button" hx-get="{% url 'service:estimate_response' job.pk %}" hx-target="#modal" onclick="event.stopPropagation()"
+                    class="mt-1.5 block rounded-lg bg-sky-600 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm transition hover:bg-sky-700">Customer response</button>
+            {% elif can_estimate and job.current_status == "awaiting_payment" %}
+            <button type="button" hx-get="{% url 'service:payment' job.pk %}" hx-target="#modal" onclick="event.stopPropagation()"
+                    class="mt-1.5 block rounded-lg bg-pink-600 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm transition hover:bg-pink-700">Record payment</button>
+            {% endif %}
+            {% if covered and can_review %}
+            {# Cover duty: move the absent teammate's job into this coordinator's queue. #}
+            <form method="post" action="{% url 'service:take_over' job.pk %}" class="mt-1.5" onclick="event.stopPropagation()">{% csrf_token %}
+              <input type="hidden" name="next" value="{{ request.get_full_path }}">
+              <button class="rounded-lg bg-amber-400 px-2.5 py-1 text-[11px] font-bold text-amber-950 shadow-sm transition hover:bg-amber-500">⚡ Take Over Job</button>
+            </form>
+            {% endif %}
+            {% if can_review and job.current_status == "packed" %}
+            {# Packed by the store: after review, hand it to logistics from the row. #}
+            <form method="post" action="{% url 'service:send_to_dispatch' job.pk %}" class="mt-1.5" onclick="event.stopPropagation()">{% csrf_token %}
+              <input type="hidden" name="next" value="{{ request.get_full_path }}">
+              <button class="rounded-lg bg-emerald-700 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm transition hover:bg-emerald-800">Send to dispatch</button>
+            </form>
+            {% endif %}
+          </td>
+          <td class="px-3 py-3.5 align-middle">{% billing_badge job %}</td>
+          <td class="px-3 py-3.5 align-middle">{% progress_bar job %}</td>
+          <td class="py-3.5 pl-3 pr-5 text-right align-middle font-semibold tabular-nums {% if not job.dispatched_date %}{{ job.age_days|age_tone }}{% endif %}">{% if job.dispatched_date %}<span class="text-muted">—</span>{% else %}{{ job.age_days|days }}{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "service/partials/table_pager.html" %}
+  {% else %}
+  {% include "components/empty.html" with icon_name="magnifying-glass" title="No jobs match" text="Try clearing a filter, or choose 'All jobs' to include dispatched and closed ones." %}
+  {% endif %}
+</div>

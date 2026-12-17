@@ -1,0 +1,118 @@
+{% extends "layouts/app.html" %}
+{% block title %}Desk{% endblock %}
+{% comment %}Even, tighter padding so greeting, cards and the table fit one 1080p screen.{% endcomment %}
+{% block main_padding %}pb-28 pt-4 md:pb-6 md:pt-6{% endblock %}
+{% block content %}
+{% comment %}#desk-live: everything on the desk that changes (greeting counts, pills, stage
+cards, the table). Coming back to the tab after a minute or more refreshes it in place
+(19 Oct 2026), unless a window is open or something is being typed.{% endcomment %}
+<div id="desk-live" x-data="deskRefresh()" @visibilitychange.document="visibility()">
+{% comment %}Top of the desk: greeting on the left; on the right, compact pills for what needs
+the desk (spares to approve, packed fans to review and send to dispatch). New Inward lives only in the top bar
+(and the phone menu). The stage cards below
+span the full width, flush with the job table.{% endcomment %}
+<div class="mb-4 flex flex-wrap items-center justify-between gap-4 lg:flex-nowrap">
+  <div class="min-w-0">
+    <h1 class="page-title">Hello {{ request.user.first_name|default:request.user.username|default:"there"|capfirst }},</h1>
+    <p class="mt-1 text-sm text-muted">Here is your service desk summary <span class="text-slate-400">·</span> {{ counts.open }} fans in the workshop · {{ received_today }} received today · {{ dispatched_today }} dispatched today</p>
+  </div>
+  <div class="flex shrink-0 items-center gap-3">
+  {% comment %}Print Manifests (23 Oct 2026; three sheets since 28 Oct): printable A4 PDFs, each
+opened in a new tab — the Daily Packing Manifest (customers' own fans only), the spares to hand
+over to the workshop, one sheet per technician with requests (or all of them, a page each),
+and the Replacement Handover Manifest.{% endcomment %}
+  <div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.window="open = false">
+    <button type="button" @click="open = !open" :aria-expanded="open" aria-haspopup="menu"
+            class="btn btn-secondary whitespace-nowrap rounded-xl">{% icon "printer" "size-4" %} Print Manifests {% icon "chevron-down" "size-4 text-slate-400" %}</button>
+    <div x-show="open" x-cloak x-transition role="menu" class="absolute right-0 z-30 mt-2 w-80 rounded-2xl border border-slate-100 bg-white p-1.5 shadow-lift">
+      <a href="{% url 'service:packing_manifest' %}" target="_blank" role="menuitem" @click="open = false"
+         class="flex items-start gap-3 rounded-xl px-3 py-2.5 hover:bg-brand-50">
+        <span class="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-700">{% icon "archive-box" "size-4" %}</span>
+        <span><span class="block text-sm font-semibold text-slate-900">Daily Packing Manifest</span><span class="block text-xs text-muted">Repaired fans to pack, and packed today</span></span>
+      </a>
+      <div class="my-1 border-t border-slate-100"></div>
+      <p class="px-3 pb-0.5 pt-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Spares to handover to workshop</p>
+      {% for tech_id, tech_name, waiting in handover_techs %}
+      <a href="{% url 'service:workshop_handover' %}?technician={{ tech_id }}" target="_blank" role="menuitem" @click="open = false"
+         class="flex items-start gap-3 rounded-xl px-3 py-2 hover:bg-amber-50/70">
+        <span class="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-700">{% icon "wrench" "size-4" %}</span>
+        <span class="min-w-0"><span class="block text-sm font-semibold text-slate-900">Spares to Handover to Workshop ({{ tech_name }})</span><span class="block text-xs text-muted">{{ waiting }} job{{ waiting|pluralize }} waiting at the store</span></span>
+      </a>
+      {% empty %}
+      <p class="px-3 py-2 text-xs text-muted">No approved spares are waiting to go to the workshop.</p>
+      {% endfor %}
+      {% if handover_techs|length > 1 %}
+      <a href="{% url 'service:workshop_handover' %}" target="_blank" role="menuitem" @click="open = false"
+         class="ml-11 mr-1 flex items-center justify-between rounded-lg px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-50">All technicians — a page each {% icon "arrow-right" "size-3.5" %}</a>
+      {% endif %}
+      <div class="my-1 border-t border-slate-100"></div>
+      <a href="{% url 'service:replacement_handover' %}" target="_blank" role="menuitem" @click="open = false"
+         class="flex items-start gap-3 rounded-xl px-3 py-2.5 hover:bg-violet-50/70">
+        <span class="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-violet-50 text-violet-700">{% icon "cube" "size-4" %}</span>
+        <span><span class="block text-sm font-semibold text-slate-900">Replacement Handover Manifest</span><span class="block text-xs text-muted">Approved replacements to issue and dispatch</span></span>
+      </a>
+    </div>
+  </div>
+  {% if counts.spares_pending or counts.replacement_pending or can_review and counts.desk_review %}
+  {# Pills stacked flush right, so they fit beside the greeting. #}
+  <div class="flex flex-col items-stretch gap-1.5" aria-label="Action required">
+    {% if counts.spares_pending %}
+    {# Spares the workshop requested: review, take payment if chargeable, approve. #}
+    <a href="{% url 'service:desk' %}?stage=spares_pending" class="group flex items-center justify-between gap-3 rounded-xl border border-amber-200/80 bg-amber-50 px-3.5 py-2 shadow-xs">
+      <span class="text-xs font-bold text-amber-900">Spares Pending Approval ({{ counts.spares_pending }})</span>
+      <span class="text-xs font-bold text-amber-700 underline group-hover:text-amber-900">Review →</span>
+    </a>
+    {% endif %}
+    {% if counts.replacement_pending %}
+    {# Unrepairable fans the technician wants replaced: approve, or return as it is. #}
+    <a href="{% url 'service:desk' %}?stage=replacement_pending" class="group flex items-center justify-between gap-3 rounded-xl border border-violet-200/80 bg-violet-50 px-3.5 py-2 shadow-xs">
+      <span class="text-xs font-bold text-violet-950">Replacement Approval ({{ counts.replacement_pending }})</span>
+      <span class="text-xs font-bold text-violet-700 underline group-hover:text-violet-900">Review →</span>
+    </a>
+    {% endif %}
+    {% if can_review and counts.desk_review %}
+    {% comment %}Fans the store has checked and packed: the table filters to them, each row with
+    a "Send to dispatch" button (no courier / docket — that's logistics).{% endcomment %}
+    <a href="{% url 'service:desk' %}?stage=desk_review" class="group flex items-center justify-between gap-3 rounded-xl border border-emerald-200/80 bg-emerald-50 px-3.5 py-2 shadow-xs">
+      <span class="text-xs font-bold text-emerald-950">Packed — Review ({{ counts.desk_review }})</span>
+      <span class="text-xs font-bold text-emerald-700 underline group-hover:text-emerald-900">Review →</span>
+    </a>
+    {% endif %}
+  </div>
+  {% endif %}
+  </div>
+</div>
+
+{% comment %}Stage cards: five per row across the full width. Only stages holding at least one fan
+are rendered (the view filters them). Each card is a stage filter for the table below, and
+the one in force is outlined.{% endcomment %}
+{% if tiles %}
+<div class="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-5">
+  {% for t in tiles %}
+  <a href="{% url 'service:desk' %}{% if stage == t.key %}{% else %}?stage={{ t.key }}{% endif %}"
+     class="group rounded-2xl border bg-white p-4 shadow-sm transition-shadow hover:shadow-md {% if stage == t.key %}border-brand-400 ring-1 ring-brand-400{% else %}border-slate-100/80{% endif %}"
+     {% if stage == t.key %}aria-current="true" title="Showing this stage — click to clear"{% endif %}>
+    <span class="mb-2.5 block h-1 w-8 rounded-full {{ t.bar }}" aria-hidden="true"></span>
+    <div class="flex items-start justify-between gap-2">
+      <p class="text-sm font-semibold text-slate-700">{{ t.label }}</p>
+      <span class="shrink-0 text-slate-300 transition group-hover:text-brand-600">{% icon "arrow-up-right" "size-4" %}</span>
+    </div>
+    <div class="mt-1 flex items-end justify-between gap-2">
+      <p class="text-3xl font-bold tabular-nums text-slate-900">{{ t.count }}</p>
+      <span class="flex size-11 shrink-0 items-center justify-center rounded-full ring-1 transition-transform group-hover:scale-105 {{ t.chip }}">{% icon t.icon "size-[22px]" %}</span>
+    </div>
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="mt-5">
+  <div class="mb-3 flex flex-wrap items-end justify-between gap-3">
+    <h2 class="text-lg font-bold text-slate-900">{% if stage_label %}{{ stage_label }}{% else %}All jobs{% endif %}</h2>
+    {% if stage_label %}<a href="{% url 'service:desk' %}" class="text-sm font-semibold text-brand-700 hover:text-brand-800">Clear stage filter</a>{% endif %}
+  </div>
+  {% url 'service:desk' as desk_url %}{% include "service/partials/job_filters.html" with action=desk_url %}
+  <div id="job-results">{% include "service/partials/job_results.html" %}</div>
+</div>
+</div>
+{% endblock %}

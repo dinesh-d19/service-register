@@ -1,0 +1,31 @@
+{% extends "layouts/app.html" %}
+{% block title %}Dispatch{% endblock %}
+{% block fit %}fit-screen{% endblock %}
+{% block content %}
+<div class="mb-7 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <p class="page-eyebrow">{{ ready }} fan{{ ready|pluralize }} ready to go out.</p>
+    <h1 class="page-title mt-1">Dispatch</h1>
+  </div>
+  {% if can_create %}<a href="{% url 'service:dispatch_new' %}" class="btn btn-primary">{% icon "truck" "size-4" %} Open dispatch desk</a>{% endif %}
+</div>
+<div class="card fit-fill overflow-hidden">
+  {% if dispatches %}
+  <div class="fit-scroll overflow-x-auto"><table class="table">
+    <thead><tr><th>Dispatch</th><th>Date</th><th>To</th><th>Courier</th><th class="text-right">Fans</th></tr></thead>
+    <tbody class="divide-y divide-slate-100">
+      {% for d in dispatches %}
+      <tr class="cursor-pointer {% if d.is_cancelled %}text-slate-400{% endif %}" onclick="location.href='{% url 'service:dispatch_detail' d.pk %}'">
+        <td class="whitespace-nowrap font-semibold {% if d.is_cancelled %}line-through{% else %}text-slate-900{% endif %}">{{ d.dispatch_no }}</td>
+        <td class="whitespace-nowrap">{{ d.dispatch_date|date:"d M Y" }}</td>
+        <td>{{ d.consignees|default:"—" }}{% if d.is_cancelled %} <span class="chip">Cancelled</span>{% endif %}</td>
+        <td>{{ d.courier|default:"—" }}{% if d.docket_lr_no %}<div class="text-xs text-slate-400">{{ d.docket_lr_no }}</div>{% endif %}</td>
+        <td class="text-right tabular-nums">{{ d.fans }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  {% include "components/pagination.html" %}
+  {% else %}{% include "components/empty.html" with icon_name="truck" title="No dispatches yet" %}{% endif %}
+</div>
+{% endblock %}

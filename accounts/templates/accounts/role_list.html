@@ -1,0 +1,46 @@
+{% extends "layouts/app.html" %}
+{% block title %}Roles & permissions{% endblock %}
+{% block content %}
+<a href="{% url 'users:list' %}" class="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-slate-700">{% icon "chevron-left" "size-4" %} Users</a>
+<div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <p class="page-eyebrow">A role is a set of features. Give people one or more roles on their user page.</p>
+    <h1 class="page-title mt-1">Roles &amp; permissions</h1>
+  </div>
+  <a href="{% url 'users:role_new' %}" class="btn btn-primary">{% icon "plus" "size-4" %} Create new role</a>
+</div>
+
+<div class="card overflow-hidden">
+  <table class="w-full text-sm">
+    <thead><tr class="border-b border-slate-200/80 bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+      <th scope="col" class="py-2.5 pl-5 pr-3">Role</th>
+      <th scope="col" class="px-3 py-2.5">Features</th>
+      <th scope="col" class="px-3 py-2.5 text-right">People</th>
+      <th scope="col" class="py-2.5 pl-3 pr-5 text-right"><span class="sr-only">Actions</span></th>
+    </tr></thead>
+    <tbody class="divide-y divide-slate-100">
+      {% for r in roles %}
+      <tr class="align-middle">
+        <td class="py-3 pl-5 pr-3">
+          <p class="font-semibold text-slate-900">{{ r.name }} {% if r.is_builtin %}<span class="ml-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">Built-in</span>{% endif %}</p>
+          {% if r.description %}<p class="text-xs text-muted">{{ r.description }}</p>{% endif %}
+        </td>
+        <td class="px-3 py-3 tabular-nums text-slate-700">{% if r.name == "Admin" %}All {{ feature_count }}{% else %}{{ r.features|length }} of {{ feature_count }}{% endif %}</td>
+        <td class="px-3 py-3 text-right tabular-nums text-slate-700">{{ r.members }}</td>
+        <td class="whitespace-nowrap py-3 pl-3 pr-5 text-right">
+          {% if r.name == "Admin" %}<span class="text-xs text-muted">Everything, always</span>
+          {% else %}
+          <a href="{% url 'users:role_edit' r.pk %}" class="btn btn-secondary btn-sm rounded-xl">{% icon "pencil-square" "size-4" %} Edit permissions</a>
+          {% if not r.is_builtin and not r.members %}
+          <form method="post" action="{% url 'users:role_delete' r.pk %}" class="inline" onsubmit="return confirm('Delete the role {{ r.name|escapejs }}?')">{% csrf_token %}
+            <button class="btn btn-sm rounded-xl text-rose-600 hover:bg-rose-50">{% icon "trash" "size-4" %}<span class="sr-only">Delete</span></button>
+          </form>
+          {% endif %}
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

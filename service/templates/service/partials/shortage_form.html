@@ -1,0 +1,12 @@
+{% load ui %}
+{% if form.non_field_errors %}<div class="mb-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ form.non_field_errors }}</div>{% endif %}
+<ul class="divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200">
+  {% for line, field in form.line_fields %}
+  <li><label class="flex cursor-pointer items-center gap-3 px-3 py-3 has-[:checked]:bg-amber-50">
+    {{ field }}
+    <span class="flex-1 text-sm"><span class="font-medium">{{ line.spare.spare_name }}</span> <span class="text-muted">× {{ line.qty_approved|qty }}</span></span>
+    <span class="text-xs text-slate-400">{{ line.spare.rack_location }}</span>
+  </label></li>
+  {% endfor %}
+</ul>
+<div class="mt-4">{{ form.remarks.as_field_group }}</div>

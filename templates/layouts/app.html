@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+{% block body %}
+<div x-data="{ drawer: false }" class="min-h-full">
+
+  {# ================= Desktop sidebar (≥768px), collapsible to an icon rail ================= #}
+  <aside class="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-white/60 bg-white/70 backdrop-blur-xl transition-[width] duration-200 md:flex collapsed:w-[76px]">
+    <div class="flex h-[72px] shrink-0 items-center gap-2.5 px-5 collapsed:justify-center collapsed:px-0">
+      <a href="/" class="flex items-center gap-2.5">
+        {% include "components/logo.html" with uid="side" cls="size-10 shrink-0" %}
+        <span class="collapsed:hidden">{% include "components/wordmark.html" with cls="text-lg" %}</span>
+      </a>
+    </div>
+    {% include "layouts/_nav.html" with rail=True %}
+    {# Help widget (icon only when the sidebar is collapsed) #}
+    <div class="px-3 pb-3">
+      <div class="rounded-2xl bg-forest-50/70 p-3.5 ring-1 ring-forest-100 collapsed:hidden">
+        <div class="flex items-start gap-2.5">
+          <span class="mt-0.5 text-forest-700">{% icon "lifebuoy" "size-5" %}</span>
+          <div><p class="text-sm font-bold text-slate-800">Need help?</p><p class="text-xs text-muted">Check our guides or contact support.</p></div>
+        </div>
+        <a href="{% url 'help' %}" class="btn btn-sm mt-3 w-full bg-white text-forest-800 ring-1 ring-inset ring-forest-200 hover:bg-forest-50">View help</a>
+      </div>
+      <a href="{% url 'help' %}" title="Help" class="hidden items-center justify-center rounded-xl py-2.5 text-slate-500 hover:bg-slate-50 collapsed:flex">{% icon "lifebuoy" %}</a>
+    </div>
+    <div class="border-t border-slate-100 p-3">
+      <button type="button" onclick="toggleSidebar()" class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-500 hover:bg-slate-50 hover:text-slate-800 collapsed:justify-center collapsed:px-0" title="Collapse / expand menu">
+        <span class="transition collapsed:rotate-180">{% icon "chevron-left" %}</span><span class="collapsed:hidden">Collapse menu</span>
+      </button>
+    </div>
+  </aside>
+
+  {# ================= Mobile drawer (<768px) ================= #}
+  <div x-show="drawer" x-cloak class="relative z-50 md:hidden" @keydown.escape.window="drawer = false">
+    <div x-show="drawer" x-transition.opacity class="fixed inset-0 bg-slate-900/30" @click="drawer = false"></div>
+    <div x-show="drawer" x-transition:enter="transition duration-200" x-transition:enter-start="-translate-x-full"
+         x-transition:leave="transition duration-150" x-transition:leave-end="-translate-x-full"
+         class="fixed inset-y-0 left-0 flex w-72 max-w-[85%] flex-col bg-white shadow-lift">
+      <div class="flex h-16 items-center justify-between px-5">
+        <span class="flex items-center gap-2.5">{% include "components/logo.html" with uid="drawer" cls="size-10" %}{% include "components/wordmark.html" with cls="text-lg" %}</span>
+        <button type="button" class="icon-btn size-9" @click="drawer = false" aria-label="Close menu">{% icon "x-mark" "size-4" %}</button>
+      </div>
+      {% include "layouts/_nav.html" %}
+      {% if can_inward %}<div class="p-4"><a href="{% url 'service:inward_new' %}" class="btn-inward w-full">{% icon "plus" "size-4 text-slate-300" %} New Inward Job</a></div>{% endif %}
+    </div>
+  </div>
+
+  {# ================= Main column ================= #}
+  {% comment %}A page puts "fit-screen" in the fit block to fit one screen on laptops and up: the
+  window doesn't scroll, the page's .fit-scroll region does (see assets/tailwind.css).{% endcomment %}
+  <div class="transition-[padding] duration-200 md:pl-64 md:collapsed:pl-[76px] {% block fit %}{% endblock %}">
+    {# header_class: a page can hide the top bar, e.g. the ops board on laptops ("lg:hidden"). #}
+    <header class="sticky top-0 z-30 border-b border-white/50 bg-white/40 backdrop-blur-md {% block header_class %}{% endblock %}">
+      <div class="flex h-16 items-center gap-2 px-4 sm:px-6 lg:h-[72px] lg:px-8">
+        {# Phone menu button — a page can drop it (block menu_button), e.g. the store. #}
+        {% block menu_button %}<button type="button" class="icon-btn md:hidden" @click="drawer = true" aria-label="Open menu">{% icon "bars-3" %}</button>{% endblock %}
+        <a href="/" class="md:hidden">{% include "components/logo.html" with uid="top" cls="size-10" %}</a>
+
+        <form action="{% url 'search' %}" method="get" class="hidden w-full max-w-sm lg:block">
+          <label class="relative block">
+            <span class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-slate-400">{% icon "magnifying-glass" "size-4" %}</span>
+            <input type="search" name="q" id="global-search" value="{{ request.GET.q|default:'' }}" placeholder="Search job no., mobile, fan model, customer…" class="pill-search pr-20">
+            <span class="pointer-events-none absolute inset-y-0 right-3 flex items-center gap-1 text-[10px] font-semibold text-slate-400"><kbd class="rounded-md bg-slate-100 px-1.5 py-0.5 ring-1 ring-slate-200">Ctrl</kbd><kbd class="rounded-md bg-slate-100 px-1.5 py-0.5 ring-1 ring-slate-200">K</kbd></span>
+          </label>
+        </form>
+
+        <div class="ml-auto flex items-center gap-2">
+          {% block search_button %}<a href="{% url 'search' %}" class="icon-btn lg:hidden" aria-label="Search">{% icon "magnifying-glass" %}</a>{% endblock %}
+          {% block topbar_actions %}{% endblock %}
+          {% comment %}New Inward, the bell and the account menu. A page can swap this whole group
+          (the ops board shows its departures board here).{% endcomment %}
+          {% block topbar_right %}
+          {% include "service/partials/cover_switch.html" %}
+          {% if can_inward %}
+          <a href="{% url 'service:inward_new' %}" title="New Inward Job" class="btn-inward hidden sm:inline-flex">
+            {% icon "plus" "size-4 text-slate-300" %} New Inward Job
+          </a>
+          {% endif %}
+
+          {% comment %}Bell (15 Oct 2026): notifications for this person's role (core/notify.py) — the
+          badge is the unread count, kept live by polling (Alpine.data "notices"); new ones also
+          pop up as toasts. Below them, the work waiting on this user's roles.{% endcomment %}
+          <div class="relative" x-data="notices({{ notices.unread }}, {{ notices.last_id }}, '{% url 'notifications_poll' %}')" @click.outside="open = false">
+            <button type="button" class="icon-btn" @click="open = !open" :aria-label="unread ? unread + ' unread notifications' : 'Notifications'">
+              {% icon "bell" %}
+              <span x-show="unread" {% if not notices.unread %}x-cloak{% endif %} x-text="unread > 99 ? '99+' : unread" class="absolute -right-0.5 -top-0.5 flex min-w-5 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white ring-2 ring-canvas">{{ notices.unread }}</span>
+            </button>
+            <div x-show="open" x-cloak x-transition class="absolute right-0 z-40 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-100 bg-white p-2 shadow-lift">
+              {% if push_key %}
+              {% comment %}Device notifications (Web Push): pop-ups on this phone / computer even
+              when the app is closed. Needs HTTPS (or localhost); on iPhone, the app added to the
+              Home Screen.{% endcomment %}
+              <div x-data="pushSwitch('{{ push_key }}', '{% url 'push_subscribe' %}', '{% url 'push_unsubscribe' %}', '{{ csrf_token }}', '{% url 'push_test' %}')"
+                   class="mb-1 rounded-xl bg-slate-50 px-3 py-2.5 text-xs">
+                <div x-show="state === 'off'" x-cloak class="flex items-center justify-between gap-3">
+                  <span class="text-slate-600">Get pop-up alerts on this device, even when the app is closed.</span>
+                  <button type="button" @click="enable()" class="btn btn-primary btn-sm shrink-0">{% icon "bell" "size-4" %} Turn on</button>
+                </div>
+                <div x-show="state === 'on'" x-cloak class="space-y-1.5">
+                  <div class="flex items-center justify-between gap-3">
+                    <span class="font-medium text-emerald-700">✓ Alerts on for this device</span>
+                    <span class="flex shrink-0 items-center gap-3">
+                      {# Check the phone: a pop-up to this device now (20 Oct 2026). #}
+                      <button type="button" @click="test()" :disabled="testing" class="text-xs font-semibold text-brand-700 hover:text-brand-800 disabled:opacity-50">Send a test</button>
+                      <button type="button" @click="disable()" class="text-xs font-semibold text-muted hover:text-slate-700">Turn off</button>
+                    </span>
+                  </div>
+                  <p x-show="testResult" x-cloak x-text="testResult" :class="testOk ? 'text-emerald-700' : 'text-rose-700'"></p>
+                </div>
+                <p x-show="state === 'denied'" x-cloak class="text-amber-800">Alerts are blocked for this site — allow notifications in the browser's site settings, then reload.</p>
+                <p x-show="state === 'insecure'" x-cloak class="text-slate-600">Pop-up alerts need the secure link{% if public_url %}: <a href="{{ public_url }}" class="font-semibold text-brand-700 underline">{{ public_url }}</a>{% endif %}.</p>
+                <p x-show="state === 'unsupported'" x-cloak class="text-slate-600">This browser can't show pop-up alerts. On iPhone: Share → Add to Home Screen, then open Acme from there.</p>
+                <p x-show="state === 'error'" x-cloak class="text-rose-700">Couldn't turn alerts on. Please try again.</p>
+              </div>
+              {% endif %}
+              <div class="flex items-center justify-between px-3 pb-1 pt-2">
+                <p class="text-xs font-semibold text-muted">Notifications</p>
+                <form method="post" action="{% url 'notifications_read_all' %}" x-show="unread" x-cloak>{% csrf_token %}
+                  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                  <button class="text-xs font-semibold text-brand-700 hover:text-brand-800">Mark all read</button>
+                </form>
+              </div>
+              <div class="thin-scroll max-h-80 overflow-y-auto">
+                <template x-for="n in fresh" :key="n.id">
+                  <a :href="n.url" class="flex items-start gap-2.5 rounded-xl bg-brand-50/60 px-3 py-2.5 text-sm hover:bg-brand-50">
+                    <span class="mt-1.5 size-2 shrink-0 rounded-full bg-brand-500"></span><span class="text-slate-800" x-text="n.message"></span>
+                  </a>
+                </template>
+                {% for n in notices.items %}
+                <a href="{% url 'notification_open' n.pk %}" class="flex items-start gap-2.5 rounded-xl px-3 py-2.5 text-sm {% if n.read_at %}hover:bg-slate-50{% else %}bg-brand-50/60 hover:bg-brand-50{% endif %}">
+                  <span class="mt-1.5 size-2 shrink-0 rounded-full {% if n.read_at %}bg-transparent{% else %}bg-brand-500{% endif %}"></span>
+                  <span class="min-w-0 flex-1"><span class="block {% if n.read_at %}text-slate-500{% else %}text-slate-800{% endif %}">{{ n.message }}</span><span class="text-[11px] text-muted">{{ n.created_at|ago }}</span></span>
+                </a>
+                {% empty %}
+                <p x-show="!fresh.length" class="px-3 py-3 text-center text-sm text-muted">No notifications yet.</p>
+                {% endfor %}
+              </div>
+              {% if attention.items %}
+              <div class="my-1 border-t border-slate-100"></div>
+              <p class="px-3 pb-1 pt-2 text-xs font-semibold text-muted">Needs your attention</p>
+              {% for label, n, url in attention.items %}
+              <a href="{{ url }}" class="flex items-center justify-between rounded-xl px-3 py-2.5 text-sm hover:bg-brand-50">
+                <span class="font-medium text-slate-700">{{ label }}</span><span class="rounded-full bg-brand-100 px-2 py-0.5 text-xs font-bold text-brand-700">{{ n }}</span>
+              </a>
+              {% endfor %}
+              {% endif %}
+            </div>
+          </div>
+
+          {# Account menu #}
+          <div class="relative" x-data="{ open: false }" @click.outside="open = false">
+            <button type="button" @click="open = !open" class="flex size-10 items-center justify-center rounded-full bg-gradient-to-br from-brand-400 to-brand-600 text-sm font-bold text-white ring-2 ring-white" aria-label="Account">
+              {{ request.user.first_name|default:request.user.username|first|upper }}
+            </button>
+            <div x-show="open" x-cloak x-transition class="absolute right-0 z-40 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-100 bg-white p-2 shadow-lift">
+              <div class="px-3 pb-2 pt-2">
+                <p class="text-sm font-bold text-slate-900">{{ request.user }}</p>
+                <p class="text-xs text-muted">{{ request.user.role_names|join:", "|default:"No role" }}</p>
+              </div>
+              <div class="my-1 border-t border-slate-100"></div>
+              <a href="{% url 'password_change' %}" class="flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"><span class="text-slate-400">{% icon "key" "size-4" %}</span>Change password</a>
+              {% if request.user.is_staff %}<a href="/admin/" class="flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"><span class="text-slate-400">{% icon "shield-check" "size-4" %}</span>Django admin</a>{% endif %}
+              <div class="my-1 border-t border-slate-100"></div>
+              <form method="post" action="{% url 'logout' %}">{% csrf_token %}
+                <button class="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm text-rose-600 hover:bg-rose-50">{% icon "arrow-left-start-on-rectangle" "size-4" %}Sign out</button>
+              </form>
+            </div>
+          </div>
+          {% endblock %}
+        </div>
+      </div>
+    </header>
+
+    <main class="mx-auto px-4 sm:px-6 lg:px-8 {% block main_padding %}pb-28 pt-6 md:pb-12 lg:pt-8{% endblock %} {% block width %}max-w-[1400px]{% endblock %}">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+
+  {# ================= Bottom tab bar (phones) ================= #}
+  {% comment %}Only when there is somewhere else to go: a single-tab bar (technicians see just
+  the Workshop) is left out. A page can drop it by emptying the bottom_nav block.{% endcomment %}
+  {% block bottom_nav %}{% if nav_items|length > 1 %}
+  <nav class="fixed inset-x-3 bottom-3 z-30 rounded-2xl border border-slate-100 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-lift backdrop-blur md:hidden">
+    <div class="mx-auto flex max-w-lg">
+      {% for item in nav_items|slice:":5" %}
+      {% nav_active item.url as active %}
+      <a href="{{ item.url }}" class="relative flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-semibold {% if active %}text-brand-700{% else %}text-slate-500{% endif %}">
+        <span class="relative flex h-7 w-12 items-center justify-center rounded-full {% if active %}bg-brand-100{% endif %}">{% icon item.icon "size-5" %}
+          {% if item.badge %}<span class="absolute -right-0.5 -top-1 flex min-w-4 items-center justify-center rounded-full bg-brand-600 px-1 text-[9px] font-bold text-white ring-2 ring-white">{{ item.badge }}</span>{% endif %}
+        </span>
+        <span class="truncate">{{ item.label }}</span>
+      </a>
+      {% endfor %}
+    </div>
+  </nav>
+  {% endif %}{% endblock %}
+</div>
+{% endblock %}

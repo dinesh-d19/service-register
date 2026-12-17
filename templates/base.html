@@ -1,0 +1,56 @@
+{% load static %}<!doctype html>
+<html lang="en" class="h-full bg-canvas">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f4ef">
+  <title>{% block title %}Service{% endblock %} · Acme Service</title>
+  {# Favicon: the technician (15 Oct 2026), from static/img/technician.png. #}
+  <link rel="icon" href="{% static 'img/favicon.ico' %}" sizes="any">
+  <link rel="icon" href="{% static 'img/favicon-32.png' %}" type="image/png" sizes="32x32">
+  <link rel="icon" href="{% static 'img/favicon-192.png' %}" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="{% static 'img/apple-touch-icon.png' %}">
+  {# Installable app (home screen) — iPhones only allow push notifications for those. #}
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Acme">
+  <link rel="stylesheet" href="{% asset 'css/app.css' %}">
+  {# Apply the remembered sidebar state before first paint (no width jump). #}
+  <script>try { if (localStorage.getItem("fz-sidebar") === "collapsed") document.documentElement.classList.add("sidebar-collapsed"); } catch (e) {}</script>
+  <script src="{% asset 'js/app.js' %}"></script>
+  {% comment %}No HTMX history snapshots (19 Oct 2026): Back to a list the table filtered in
+  place reloads it from the server instead of replaying an old copy.{% endcomment %}
+  <meta name="htmx-config" content='{"historyCacheSize": 0, "refreshOnHistoryMiss": true}'>
+  <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
+  <script src="{% static 'vendor/alpine.min.js' %}" defer></script>
+</head>
+<body class="app-bg min-h-full font-sans text-ink antialiased" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+  {% block body %}{% endblock %}
+
+  {# Toasts: Django messages plus client-side 'toast' events #}
+  {% if messages %}<script>
+    window.pageMessages = [{% for m in messages %}{ message: "{{ m.message|escapejs }}", level: "{{ m.tags|escapejs }}" },{% endfor %}];
+  </script>{% endif %}
+  <div class="pointer-events-none fixed inset-x-0 top-0 z-[60] flex flex-col items-center gap-2 px-4 pt-4 sm:items-end"
+       x-data="{ toasts: [], add(t) { const id = Date.now() + Math.random(); this.toasts.push({ id, ...t }); setTimeout(() => this.toasts = this.toasts.filter(x => x.id !== id), t.level === 'error' || t.level === 'notice' ? 8000 : 4500) } }"
+       x-init="(window.pageMessages || []).forEach(m => add(m))"
+       @toast.window="add($event.detail)">
+    <template x-for="t in toasts" :key="t.id">
+      <div x-transition.opacity.duration.200ms
+           class="pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl px-4 py-3 text-sm shadow-lg ring-1"
+           :class="t.level === 'error' ? 'bg-rose-50 text-rose-800 ring-rose-200' : (t.level === 'warning' ? 'bg-amber-50 text-amber-900 ring-amber-200' : (t.level === 'notice' ? 'bg-white text-slate-800 ring-brand-200' : 'bg-white text-slate-800 ring-slate-200'))">
+        <span class="mt-0.5" :class="t.level === 'error' ? 'text-rose-500' : (t.level === 'warning' ? 'text-amber-500' : (t.level === 'notice' ? 'text-brand-600' : 'text-emerald-500'))">
+          <template x-if="t.level === 'error' || t.level === 'warning'">{% icon "exclamation-triangle" %}</template>
+          <template x-if="t.level === 'notice'">{% icon "bell" %}</template>
+          <template x-if="t.level !== 'error' && t.level !== 'warning' && t.level !== 'notice'">{% icon "check-circle" %}</template>
+        </span>
+        {# A notification toast opens its job / page (marks it read). #}
+        <template x-if="t.url"><a :href="t.url" class="flex-1 hover:underline" x-text="t.message"></a></template>
+        <template x-if="!t.url"><p class="flex-1" x-text="t.message"></p></template>
+        <button type="button" class="text-slate-400 hover:text-slate-600" @click="toasts = toasts.filter(x => x.id !== t.id)">{% icon "x-mark" "size-4" %}</button>
+      </div>
+    </template>
+  </div>
+  <div id="modal"></div>
+</body>
+</html>

@@ -1,0 +1,23 @@
+{% comment %}The store page's lists as tabs on the page — laptops and up (27 Oct 2026). On phones they
+are in the drawer under the page's menu item instead (layouts/_nav.html), and the page names
+the one showing. Both switch Alpine.store("pageTab") in place. Uses menu_tabs:
+(key, label, count, count colours).{% endcomment %}
+<div class="mb-4 hidden md:block">
+  <div class="inline-flex items-center gap-1 rounded-2xl bg-white/75 p-1 shadow-soft ring-1 ring-slate-200/80 backdrop-blur" role="tablist">
+    {% for key, label, count, tone in menu_tabs %}
+    <button type="button" role="tab"
+            @click="$store.pageTab.tab = '{{ key }}'; history.replaceState(null, '', '?tab={{ key }}')"
+            :aria-selected="$store.pageTab.tab === '{{ key }}'"
+            :class="$store.pageTab.tab === '{{ key }}' ? 'bg-forest-800 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900'"
+            class="flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition">
+      {{ label }}
+      <span :class="$store.pageTab.tab === '{{ key }}' ? 'bg-white/20 text-white ring-transparent' : '{{ tone }}'"
+            class="rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ring-1">{{ count }}</span>
+    </button>
+    {% endfor %}
+  </div>
+</div>
+{# Phones: the list showing, by name. #}
+<p class="mb-3 flex items-center gap-2 text-sm font-bold text-slate-900 md:hidden">
+  {% for key, label, count, tone in menu_tabs %}<span x-show="$store.pageTab.tab === '{{ key }}'" {% if not forloop.first %}x-cloak{% endif %} class="flex items-center gap-2">{{ label }} <span class="count">{{ count }}</span></span>{% endfor %}
+</p>

@@ -1,0 +1,20 @@
+{% load ui %}
+{% comment %}Job timeline, newest first: a vertical line with a colour-coded dot per event, and a soft
+card holding the status (icon + colour by stage), its time on the right, and who did it with the
+note below. Used in the job page's side column: the latest five, or all with History. compact=True
+tightens it for that narrow column.{% endcomment %}
+<ol class="relative {% if compact %}space-y-1.5{% else %}space-y-2.5{% endif %} before:absolute before:bottom-3 before:left-[5px] before:top-3 before:w-px before:bg-slate-200">
+  {% comment %}A note (no status, e.g. a reassignment) shows as "Reassigned" with its text.{% endcomment %}
+  {% for h in history %}{% timeline_mark h.to_status as m %}
+  <li class="relative pl-6">
+    <span class="absolute left-0 {% if compact %}top-2.5{% else %}top-3.5{% endif %} size-[11px] rounded-full ring-4 ring-white {% if forloop.first %}{{ m.dot }}{% else %}{{ m.dot }} opacity-60{% endif %}"></span>
+    <div class="rounded-xl border border-slate-100 bg-slate-50/70 {% if compact %}px-2.5 py-1.5{% else %}px-3 py-2{% endif %}">
+      <div class="flex items-start justify-between gap-3">
+        <p class="flex min-w-0 items-center gap-1.5 {% if compact %}text-[13px]{% else %}text-sm{% endif %} font-semibold {{ m.text }}">{% icon m.icon "size-4 shrink-0" %}<span class="truncate">{% if h.is_note %}Reassigned{% else %}{{ h.get_to_status_display }}{% endif %}</span></p>
+        <span class="shrink-0 whitespace-nowrap pt-0.5 text-[11px] text-slate-400">{% if compact %}{{ h.changed_at|date:"d M, H:i" }}{% else %}{{ h.changed_at|date:"d M Y, H:i" }}{% endif %}</span>
+      </div>
+      <p class="mt-0.5 text-xs text-slate-500">{{ h.changed_by|default:"System" }}{% if h.remarks %} – {{ h.remarks }}{% endif %}</p>
+    </div>
+  </li>
+  {% empty %}<li class="text-sm text-muted">No history.</li>{% endfor %}
+</ol>

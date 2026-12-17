@@ -1,0 +1,51 @@
+{% extends "service/pdf/_manifest.html" %}
+{% comment %}Spares to be handed over to the workshop (28 Oct 2026): one sheet per technician —
+the approved repair spares they asked for, waiting at the store. One numbered row per job,
+its parts under it with their qty (no rack or stage columns, 28 Oct 2026). Several technicians: one page each. No "Acme —"
+in the title (the logo says it) and no signature row (28 Oct 2026).{% endcomment %}
+{% block columns %}
+  .job { width: 16%; }
+  .model { width: 36%; }
+  .item { width: 35%; }
+{% endblock %}
+{% block body %}
+{% for g in groups %}
+<div{% if not forloop.last %} class="page-break"{% endif %}>
+  <div class="mhead">
+    <img src="{{ logo_wordmark_url }}" alt="Acme">
+    <div class="title">Spares to be handover to workshop ({{ g.technician }})</div>
+    <div style="width: 52pt"></div>
+  </div>
+  <div class="meta">
+    <div><div class="k">DATE</div><div class="v">{{ day|date:"d M Y" }}</div></div>
+    <div><div class="k">TECHNICIAN</div><div class="v">{{ g.technician }}</div></div>
+    <div><div class="k">TOTAL REQUESTS</div><div class="v">{{ g.rows|length }} job{{ g.rows|length|pluralize }}</div></div>
+  </div>
+  <table class="list">
+    <thead><tr><th class="sl">Sl no.</th><th class="job">Job no.</th><th class="model">Model / fan</th><th class="item">Spare part</th><th class="qty">Qty</th></tr></thead>
+    {% for r in g.rows %}{% with job=r.job n=r.lines|length %}
+    <tbody>
+    {% for line in r.lines %}
+      <tr>
+        {% if forloop.first %}
+        <td class="sl" rowspan="{{ n }}">{{ forloop.parentloop.counter }}</td>
+        <td class="job" rowspan="{{ n }}">{{ job.display_no }}{% if job.priority == "urgent" %}<div class="muted">URGENT</div>{% endif %}{% if r.receipt.receipt_no %}<div class="muted">{{ r.receipt.receipt_no }}</div>{% endif %}</td>
+        <td class="model" rowspan="{{ n }}">{{ job.product }}<div class="muted">{{ job.inward.sender_name|capfirst }}</div></td>
+        {% endif %}
+        <td class="item">{{ line.spare.spare_name|capfirst }}</td>
+        <td class="qty">{{ line.qty_approved|floatformat:"-2" }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+    {% endwith %}{% endfor %}
+  </table>
+</div>
+{% empty %}
+<div class="mhead">
+  <img src="{{ logo_wordmark_url }}" alt="Acme">
+  <div class="title">Spares to be handover to workshop</div>
+  <div style="width: 52pt"></div>
+</div>
+<p class="none">No approved spares are waiting to go to the workshop.</p>
+{% endfor %}
+{% endblock %}

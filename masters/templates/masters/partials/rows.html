@@ -1,0 +1,27 @@
+<div class="overflow-x-auto">
+  <table class="table">
+    <thead><tr>{% for label, attr in master.columns %}<th>{{ label }}</th>{% endfor %}{% if kind == "spares" %}<th>Fits</th>{% endif %}<th></th></tr></thead>
+    <tbody class="divide-y divide-slate-100">
+      {% for obj, values in rows %}
+      <tr class="cursor-pointer {% if not obj.is_active %}text-slate-400{% endif %}" onclick="location.href='{% url 'masters:edit' kind obj.pk %}'">
+        {% for v in values %}<td class="{% if forloop.first %}font-medium text-slate-900{% endif %}">{% if kind == "spares" and forloop.last %}{{ v|inr }}{% else %}{{ v|default:"—" }}{% endif %}</td>{% endfor %}
+        {% if kind == "spares" %}<td><span class="chip">{{ obj.model_count }} model{{ obj.model_count|pluralize }}</span></td>{% endif %}
+        <td class="whitespace-nowrap text-right">
+          {% if not obj.is_active %}<span class="chip">Inactive</span>{% endif %}
+          <a href="{% url 'masters:edit' kind obj.pk %}" class="ml-1 inline-flex size-8 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700" title="Edit">{% icon "pencil-square" "size-4" %}</a>
+          {% if master.deletable %}
+          <form method="post" action="{% url 'masters:delete' kind obj.pk %}" class="inline" onclick="event.stopPropagation()"
+                onsubmit="return confirm('Delete {{ obj|escapejs }}? This cannot be undone.')">
+            {% csrf_token %}
+            <button class="inline-flex size-8 items-center justify-center rounded-full text-slate-400 hover:bg-rose-50 hover:text-rose-600" title="Delete">{% icon "trash" "size-4" %}</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="9">{% include "components/empty.html" with icon_name="magnifying-glass" title="Nothing found" %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "components/pagination.html" %}

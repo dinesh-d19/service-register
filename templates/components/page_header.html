@@ -1,0 +1,6 @@
+{# Usage: {% include "components/page_header.html" with eyebrow="…" title="…" subtitle="…" %} #}
+<div class="mb-6">
+  {% if eyebrow %}<p class="page-eyebrow">{{ eyebrow }}</p>{% endif %}
+  <h1 class="page-title {% if eyebrow %}mt-1{% endif %}">{{ title }}</h1>
+  {% if subtitle %}<p class="mt-1.5 text-sm text-muted">{{ subtitle }}</p>{% endif %}
+</div>

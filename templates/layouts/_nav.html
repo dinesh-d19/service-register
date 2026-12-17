@@ -1,0 +1,62 @@
+{% load ui %}
+{# Sidebar/drawer navigation. `rail` = desktop sidebar (can collapse to icons). #}
+<nav class="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-2">
+  {% for item in nav_items %}
+  {% nav_active item.url as active %}
+  {% if not rail and drawer_stages and item.url == "/workshop/" %}
+  {% comment %}On the Workshop page the phone drawer opens straight onto its stages: tapping one
+  filters the page in place (event "workshop-stage", heard by the workshop component) and closes
+  the drawer; the active stage is kept in Alpine.store("workshop").{% endcomment %}
+  <p class="mt-2 px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Workshop</p>
+  {% for key, label, count in drawer_stages %}
+  <a href="/workshop/?stage={{ key }}"
+     @click.prevent="{% if count or key == 'all' %}$dispatch('workshop-stage', '{{ key }}'); drawer = false{% endif %}"
+     :class="$store.workshop.stage === '{{ key }}' ? 'bg-brand-100 font-bold text-brand-900' : 'font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900'"
+     class="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-sm transition {% if not count and key != 'all' %}pointer-events-none opacity-45{% endif %}"
+     {% if not count and key != 'all' %}aria-disabled="true"{% endif %}>
+    <span class="truncate">{{ label }}</span>
+    <span class="rounded-full bg-white/80 px-2 py-0.5 text-[11px] font-bold tabular-nums text-slate-600 ring-1 ring-slate-200">{{ count }}</span>
+  </a>
+  {% endfor %}
+  {% else %}
+  <a href="{{ item.url }}" title="{{ item.label }}{% if item.badge %} · {{ item.badge_title }} ({{ item.badge }}){% endif %}"
+     class="group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition {% if rail %}collapsed:justify-center collapsed:px-0{% endif %}
+            {% if active %}bg-brand-100 font-semibold text-brand-700{% else %}font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900{% endif %}">
+    <span class="relative shrink-0 {% if active %}text-brand-600{% else %}text-slate-400 group-hover:text-slate-600{% endif %}">
+      {% icon item.icon %}
+      {% if item.badge and rail %}<span class="absolute -right-1.5 -top-1.5 hidden size-2.5 rounded-full bg-brand-600 ring-2 ring-white collapsed:block"></span>{% endif %}
+    </span>
+    <span class="flex-1 truncate {% if rail %}collapsed:hidden{% endif %}">{{ item.label }}</span>
+    {% if item.badge %}<span class="rounded-full bg-brand-600 px-2 py-0.5 text-[11px] font-bold text-white {% if rail %}collapsed:hidden{% endif %}" title="{{ item.badge_title }}">{{ item.badge }}</span>{% endif %}
+  </a>
+  {% if menu_tabs and item.url == menu_tabs_url and not rail %}
+  {% comment %}On the store pages their lists sit under the page's item in the phone drawer (26 Oct
+  2026): Spare issue → To issue, Issued, On hold, Returns; Packing → To pack, With the desk.
+  Tapping one switches the page in place (Alpine.store("pageTab")) and closes the drawer.
+  Laptops have them as tabs on the page instead (partials/store_tabs.html, 27 Oct).{% endcomment %}
+  <div class="ml-5 flex flex-col gap-0.5 border-l border-slate-200 pl-2">
+    {% for key, label, count, tone in menu_tabs %}
+    <a href="{{ menu_tabs_url }}?tab={{ key }}"
+       @click.prevent="$store.pageTab.tab = '{{ key }}'; history.replaceState(null, '', '?tab={{ key }}'); drawer = false"
+       :class="$store.pageTab.tab === '{{ key }}' ? 'bg-brand-100 font-bold text-brand-900' : 'font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900'"
+       class="flex items-center justify-between gap-3 rounded-xl px-3 py-2 text-sm transition">
+      <span class="truncate">{{ label }}</span>
+      <span class="rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ring-1 {{ tone }}">{{ count }}</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% endif %}
+  {% endfor %}
+
+  {% if setup_links %}
+  <p class="mt-6 px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400 {% if rail %}collapsed:hidden{% endif %}">Setup</p>
+  {% if rail %}<div class="mx-3 mt-4 hidden border-t border-slate-100 collapsed:block"></div>{% endif %}
+  {% for label, url, icon_name in setup_links %}
+  {% nav_active url as active %}
+  <a href="{{ url }}" title="{{ label }}" class="group flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition {% if rail %}collapsed:justify-center collapsed:px-0{% endif %} {% if active %}bg-brand-100 font-semibold text-brand-700{% else %}font-medium text-slate-600 hover:bg-slate-50{% endif %}">
+    <span class="shrink-0 text-slate-400">{% icon icon_name %}</span><span class="truncate {% if rail %}collapsed:hidden{% endif %}">{{ label }}</span>
+  </a>
+  {% endfor %}
+  {% endif %}
+</nav>

@@ -1,0 +1,64 @@
+{% load ui %}
+{% comment %}The spare parts picker of the Diagnose window: a type-ahead over the catalogue and the
+parts picked, each with a quantity (posted as spare_id / spare_qty / spare_name). Used for the
+spares list and, since 16 Oct 2026, for the parts a replacement is for. Only one is on the page
+at a time (both sit in x-if templates). replacing: the replacement's picker, which also offers
+"Full fan" (= nothing picked: the entire fan is replaced).{% endcomment %}
+    <div class="relative" @click.outside="open = false">
+      <label class="relative block">
+        <span class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-slate-400">{% icon "magnifying-glass" "size-4" %}</span>
+        <input type="text" x-ref="search" x-model="q" autocomplete="off" enterkeyhint="done" role="combobox"
+               :aria-expanded="open" aria-controls="dx-options" aria-autocomplete="list" aria-label="Search or add a spare part"
+               placeholder="{% if replacing %}Search a part, or leave empty for the full fan{% else %}Type a spare part, e.g. capacitor…{% endif %}"
+               @focus="focusSearch()" @input="open = true"
+               @keydown.arrow-down.prevent="move(1)" @keydown.arrow-up.prevent="move(-1)"
+               @keydown.enter.prevent="choose()" @keydown.escape.stop="open = false"
+               class="block w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-sm placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+      </label>
+      <ul id="dx-options" role="listbox" x-show="open && options.length" x-cloak
+          class="thin-scroll absolute inset-x-0 top-full z-20 mt-1.5 max-h-64 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-xl">
+        <template x-for="(o, i) in options" :key="o.key">
+          <li role="option" :aria-selected="i === active" @mouseenter="active = i" @mousedown.prevent="choose(i)"
+              :class="i === active ? 'bg-emerald-50' : ''" class="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2">
+            <template x-if="o.fullFan">
+              <p class="text-sm font-semibold text-violet-800">Full fan — replace the entire unit</p>
+            </template>
+            <template x-if="o.add">
+              <p class="text-sm font-semibold text-emerald-700">+ Add “<span x-text="o.name"></span>” as new spare part</p>
+            </template>
+            <template x-if="!o.add && !o.fullFan">
+              <div class="flex min-w-0 flex-1 items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <p class="truncate text-sm font-medium text-slate-900" x-text="o.name"></p>
+                  <p class="text-xs text-muted"><span x-text="o.category"></span><span x-show="o.rack" x-text="' · rack ' + o.rack"></span><span x-show="!o.fits" class="text-amber-700"> · other model</span></p>
+                </div>
+                <span x-show="qtyOf(o)" class="shrink-0 rounded-full bg-emerald-100 px-2 text-xs font-semibold text-emerald-700" x-text="'×' + qtyOf(o)"></span>
+              </div>
+            </template>
+          </li>
+        </template>
+      </ul>
+    </div>
+
+    <ul class="mt-2.5 flex flex-wrap gap-2" x-show="picked.length" x-cloak>
+      <template x-for="p in picked" :key="p.id">
+        <li class="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white py-1 pl-3 pr-1 text-sm shadow-sm">
+          <input type="hidden" name="spare_id" :value="p.new ? 'new' : p.id">
+          <input type="hidden" name="spare_name" :value="p.name">
+          <input type="hidden" name="spare_qty" :value="p.qty">
+          <span class="max-w-[14rem] truncate font-medium text-slate-800" x-text="p.name"></span>
+          <span x-show="p.new" class="rounded-full bg-emerald-50 px-1.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700">new</span>
+          <span class="ml-1 inline-flex items-center rounded-full bg-slate-100">
+            <button type="button" @click="dec(p)" class="flex size-7 items-center justify-center rounded-full text-slate-600 hover:bg-slate-200" aria-label="One less">{% icon "minus" "size-3.5" %}</button>
+            <span class="w-5 text-center text-xs font-bold tabular-nums" x-text="'×' + p.qty"></span>
+            <button type="button" @click="inc(p)" class="flex size-7 items-center justify-center rounded-full text-slate-600 hover:bg-slate-200" aria-label="One more">{% icon "plus" "size-3.5" %}</button>
+          </span>
+          <button type="button" @click="remove(p)" class="flex size-7 items-center justify-center rounded-full text-slate-400 hover:bg-rose-50 hover:text-rose-600" :aria-label="'Remove ' + p.name">{% icon "x-mark" "size-4" %}</button>
+        </li>
+      </template>
+    </ul>
+    {% if replacing %}
+    <p x-show="picked.length" x-cloak class="mt-2 px-0.5 text-xs text-muted" x-text="totalQty + ' pcs · replaced from the spares, after the desk approves.'"></p>
+    {% else %}
+    <p x-show="picked.length" x-cloak class="mt-2 px-0.5 text-xs text-muted" x-text="totalQty + ' pcs · goes to the service desk for approval, then to the store.'"></p>
+    {% endif %}

@@ -1,0 +1,13 @@
+{% load ui %}
+{% comment %}Store pages on a phone (19 Oct 2026): Spare issue | Packing as two buttons with their
+counts, so the store person doesn't need the menu to switch. Larger screens have the sidebar.{% endcomment %}
+{% with pages=nav_items %}
+<div class="mb-3 grid grid-cols-2 gap-2 md:hidden">
+  {% for item in pages %}{% if item.url == "/store/spares/" or item.url == "/store/packing/" %}
+  <a href="{{ item.url }}" class="flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-sm font-semibold ring-1 ring-inset {% if request.path == item.url %}bg-brand-700 text-white ring-brand-700{% else %}bg-white text-slate-700 ring-slate-200{% endif %}">
+    <span class="flex items-center gap-2">{% icon item.icon "size-4" %}{{ item.label }}</span>
+    {% if item.badge %}<span class="rounded-full px-2 py-0.5 text-xs font-bold {% if request.path == item.url %}bg-white/20{% else %}bg-slate-100 text-slate-700{% endif %}">{{ item.badge }}</span>{% endif %}
+  </a>
+  {% endif %}{% endfor %}
+</div>
+{% endwith %}

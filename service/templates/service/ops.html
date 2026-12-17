@@ -1,0 +1,140 @@
+{% extends "layouts/app.html" %}
+{% load ui %}
+{% block title %}Ops board{% endblock %}
+{% block fit %}fit-screen{% endblock %}
+{% block width %}max-w-none{% endblock %}
+{% block main_padding %}pb-6 pt-4 lg:pt-4{% endblock %}
+{# No global top bar on laptops: the page's own header (title, filters, departures) takes the top. Phones keep it for the menu. #}
+{% block header_class %}lg:hidden{% endblock %}
+{% block content %}
+{% comment %}Ops board (views/ops.py): open fans as ATC flight strips in four bays, left to right —
+Inwarded → In workshop → In store → Ready for dispatch. Dragging a strip opens its real next step (boardDrag in app.js). After a step the
+page reloads and each strip glides to its new bay (cross-document View Transitions, one
+view-transition-name per strip).{% endcomment %}
+<style>
+  @view-transition { navigation: auto; }
+  ::view-transition-group(*) { animation-duration: .5s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+  /* Departures board: a faint dot-matrix grid over a crisp LED glow (kept light so the
+     characters stay sharp — the earlier heavy grid + 6px glow blurred them). */
+  .led::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background-image: radial-gradient(transparent 62%, rgb(9 9 11 / .22) 63%); background-size: 3px 3px; }
+  .led .glow { filter: drop-shadow(0 0 2px currentColor); }
+  .flip-in { animation: flip-in .35s ease-out backwards; transform-origin: top; }
+  @keyframes flip-in { from { transform: rotateX(-90deg); opacity: .3; } to { transform: none; opacity: 1; } }
+</style>
+<div x-data="opsBoard()" class="fit-fill">
+
+  {# The My Queue / All switch (service/queue.py): the top bar holding it is hidden here on laptops. #}
+  {% if queue.owner %}<div class="mb-3 hidden lg:block">{% include "service/partials/cover_switch.html" %}</div>{% endif %}
+  {# ---------- Ops header: title + count (left), filters (centre), departures board (right) ---------- #}
+  {% comment %}Wide screens (2xl): one row — title | filters | board. Narrower laptops: title over
+  filters on the left, the board on the right.{% endcomment %}
+  <div class="mb-3 flex items-center justify-between gap-6">
+    <div class="flex min-w-0 flex-1 flex-col gap-3 2xl:flex-row 2xl:items-center 2xl:gap-6">
+    <div class="flex shrink-0 items-center gap-3">
+      <h1 class="font-mono text-xl font-bold uppercase tracking-wider text-slate-900">Ops board</h1>
+      <span class="rounded-md bg-slate-200 px-2.5 py-1 font-mono text-xs font-semibold uppercase text-slate-800">{{ total }} active job{{ total|pluralize }}</span>
+    </div>
+    <div class="flex min-w-0 flex-wrap items-center gap-2 lg:flex-nowrap 2xl:flex-1 2xl:justify-center">
+      <label class="relative w-72 min-w-40 shrink">
+        <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">{% icon "magnifying-glass" "size-4" %}</span>
+        <input type="search" x-model="q" placeholder="Search job no., customer, model..." autocomplete="off"
+               class="block w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 font-mono text-xs uppercase placeholder:normal-case placeholder:text-slate-400 focus:border-slate-400 focus:outline-none focus:ring-0">
+      </label>
+      <select x-model="tech" aria-label="Technician" class="shrink-0 rounded-xl border border-slate-200 bg-white py-2 pl-3 pr-8 text-xs focus:border-slate-400 focus:outline-none focus:ring-0">
+        <option value="">All technicians</option>
+        {% for pk, name in technicians %}<option value="{{ pk }}">{{ name }}</option>{% endfor %}
+      </select>
+      <select x-model="model" aria-label="Fan model" class="min-w-28 max-w-40 shrink rounded-xl border border-slate-200 bg-white py-2 pl-3 pr-8 text-xs focus:border-slate-400 focus:outline-none focus:ring-0">
+        <option value="">All models</option>
+        {% for m in models %}<option value="{{ m }}">{{ m }}</option>{% endfor %}
+      </select>
+      <button type="button" x-show="filtering" x-cloak @click="clear()" class="text-xs font-semibold text-slate-500 hover:text-slate-900">Clear</button>
+    </div>
+    </div>
+
+    {% comment %}"Dispatches of the day" — an airport departures board: a live clock and an LED list of
+    today's departures (Alpine `departures` in app.js), 3 rows tall, scrolling if there are more.{% endcomment %}
+    <div x-data="departures()" class="hidden w-[420px] shrink-0 overflow-hidden rounded-xl border border-zinc-800 shadow-md lg:block" aria-label="Dispatches of the day">
+      <div class="flex items-center justify-between border-b-2 border-slate-900 bg-amber-400 px-3 py-0.5 text-slate-950">
+        <span class="font-mono text-[11px] font-bold uppercase tracking-widest">✈ Dispatches of the day</span>
+        <span class="rounded bg-amber-100 px-2 font-mono text-xs font-black tabular-nums leading-5" x-text="clock">--:--:--</span>
+      </div>
+      <div class="led relative bg-zinc-950 px-3 py-1 font-mono">
+        <div class="grid grid-cols-[3rem_1fr_5.5rem_5.5rem] gap-2 text-[10px] font-bold uppercase leading-4 tracking-wider text-amber-200/90">
+          <span>date</span><span>job</span><span>log/stg</span><span>info</span>
+        </div>
+        <div class="thin-scroll h-[57px] overflow-y-auto">
+          {% for d in departures %}
+          <div class="flip-in grid h-[19px] grid-cols-[3rem_1fr_5.5rem_5.5rem] items-center gap-2 text-xs font-bold uppercase tracking-wider" style="animation-delay: {{ forloop.counter0 }}00ms">
+            <span class="text-zinc-300">{{ d.time }}</span>
+            <span class="glow truncate text-amber-400">{{ d.job.display_no }} {{ d.job.inward.sender_name }}</span>
+            <span class="truncate text-zinc-100">{{ d.gate }}</span>
+            <span class="glow {% if d.tone == 'green' %}font-black text-emerald-400{% elif d.tone == 'red' %}text-red-400{% elif d.tone == 'orange' %}text-orange-400{% else %}text-amber-400{% endif %}">{{ d.info }}</span>
+          </div>
+          {% endfor %}
+          {# Unused rows stay on the board, dimmed, like an airport display. #}
+          {% for _ in departure_blanks %}
+          <div class="grid h-[19px] grid-cols-[3rem_1fr_5.5rem_5.5rem] items-center gap-2 text-xs font-bold tracking-wider text-slate-800">
+            <span>--:--</span><span>{% if forloop.first and not departures %}<span class="text-slate-500">NO DEPARTURES TODAY</span>{% else %}············{% endif %}</span><span>---</span><span>······</span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% comment %}Bays: four full-height columns left to right on laptops (Kanban), stacked in the
+  same order on phones. The grid takes the rest of the screen (fit-scroll), so its height
+  follows the header instead of a fixed calc(100vh - …).{% endcomment %}
+  <div class="fit-scroll relative grid min-h-0 grid-cols-1 gap-4 lg:grid-cols-4 lg:overflow-hidden">
+    {% for key, bay in bays.items %}
+    <section data-col="{{ key }}"
+             @dragover="over($event, '{{ key }}')" @dragleave="leave($event, '{{ key }}')" @drop.prevent="drop('{{ key }}')"
+             :class="target === '{{ key }}' ? (allowed ? 'ring-2 ring-emerald-400/80' : 'ring-2 ring-rose-400/80') : ''"
+             class="flex min-h-48 flex-col overflow-hidden rounded-2xl border border-slate-300/80 bg-slate-200/60 p-3 transition lg:h-full lg:min-h-0">
+      <header class="flex items-center justify-between rounded-lg bg-slate-300/60 px-3 py-1.5 font-mono text-xs font-bold uppercase tracking-wider text-slate-800">
+        <span>{{ forloop.counter }} · {{ bay.name }}</span>
+        <span class="rounded-md bg-white/80 px-1.5 tabular-nums text-slate-700">{{ bay.strips|length }}</span>
+      </header>
+      <div class="thin-scroll mt-2 min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
+        {% for s in bay.strips %}{% with job=s.job %}
+        <article data-job="{{ job.display_no }}" data-search="{{ s.search }}" data-tech="{{ s.tech_id }}" data-model="{{ job.product }}"
+                 x-show="shows($el)" style="view-transition-name: strip-{{ job.pk }}"
+                 {% if s.moves != "{}" %}draggable="true" data-moves="{{ s.moves }}" @dragstart="drag($event)" @dragend="end()" title="Drag to its next bay"{% endif %}
+                 :class="dragging && dragging.job === '{{ job.display_no }}' && 'opacity-40'"
+                 class="flex h-12 items-stretch overflow-hidden rounded-lg border {% if job.priority == 'urgent' %}border-rose-500 ring-2 ring-rose-300{% else %}border-slate-200{% endif %} bg-white font-mono shadow-sm transition-all duration-200 hover:shadow-md {% if s.moves != '{}' %}cursor-grab active:cursor-grabbing{% endif %}">
+          {% comment %}Callsign: a light tint per bay with a 2px accent edge — sky (inwarded),
+          indigo (workshop), amber (store), emerald (ready). Urgent jobs override it in rose.
+          {% endcomment %}
+          <a href="{% url 'service:job_detail' job.pk %}" draggable="false"
+             class="flex min-w-[64px] flex-col items-center justify-center border-r-2 px-2 py-1.5 text-center font-mono {% if job.priority == 'urgent' %}border-rose-600 bg-rose-100 text-rose-950{% elif key == 'inward' %}border-sky-500 bg-sky-100 text-sky-950{% elif key == 'workshop' %}border-indigo-500 bg-indigo-100 text-indigo-950{% elif key == 'store' %}border-amber-500 bg-amber-100 text-amber-950{% else %}border-emerald-500 bg-emerald-100 text-emerald-950{% endif %}">
+            <span class="text-xs font-black leading-none tracking-wider">{{ job.display_no }}</span>
+            <span class="mt-0.5 text-[9px] uppercase {% if job.priority == 'urgent' %}font-extrabold text-rose-700{% elif key == 'inward' %}font-bold text-sky-700{% elif key == 'workshop' %}font-bold text-indigo-700{% elif key == 'store' %}font-bold text-amber-800{% else %}font-bold text-emerald-800{% endif %}">{% if job.priority == "urgent" %}🚨 URGENT{% elif job.billing == "waived" %}WAIVED{% elif job.billing == "partial" or job.is_chargeable %}CHG{% else %}WTY{% endif %}</span>
+          </a>
+          {% comment %}Two lines, sized for a quarter-width column: customer • model with the squawk
+          (what the fan is waiting on) on the right, then the received-date and age pills.
+          Squawks: NEW sky, diagnosis/repair indigo, waiting on desk/customer amber, at store
+          violet, ready emerald, beyond repair orange, hold rose.{% endcomment %}
+          <a href="{% url 'service:job_detail' job.pk %}" draggable="false" class="flex min-w-0 flex-1 flex-col justify-center gap-1 overflow-hidden px-2.5">
+            <span class="flex min-w-0 items-center gap-2">
+              <span class="min-w-0 flex-1 truncate text-xs font-bold uppercase tracking-wide text-slate-900" title="{{ job.inward.sender_name }} • {{ job.product }}">{{ job.inward.sender_name }} <span class="text-slate-300">•</span> {{ job.product }}</span>
+              <span class="shrink-0 whitespace-nowrap rounded border px-1.5 py-px text-[9px] font-bold tracking-wider {% if s.tone == 'amber' %}border-amber-200 bg-amber-50 text-amber-700{% elif s.tone == 'purple' %}border-violet-200 bg-violet-50 text-violet-700{% elif s.tone == 'sky' %}border-indigo-200 bg-indigo-50 text-indigo-700{% elif s.tone == 'green' %}border-emerald-200 bg-emerald-50 text-emerald-700{% elif s.tone == 'orange' %}border-orange-200 bg-orange-50 text-orange-700{% elif s.tone == 'rose' %}border-rose-200 bg-rose-50 text-rose-700{% else %}border-sky-200 bg-sky-50 text-sky-700{% endif %}">{{ s.squawk }}</span>
+            </span>
+            <span class="flex items-center gap-1.5 whitespace-nowrap">
+              <span class="rounded border border-slate-300 bg-slate-100 px-2 py-0.5 text-[10px] font-bold leading-none text-slate-800">RCV {{ job.inward.received_date|date:"d M"|upper }}</span>
+              <span class="rounded border border-amber-300 bg-amber-100 px-2 py-0.5 text-[10px] font-black leading-none text-amber-950" title="Days since the inward entry ({{ job.inward.inward_date|date:'d M' }})">⏱ {{ job.age_days|days|upper }}</span>
+              {% coverage_tag job compact=True %}
+            </span>
+          </a>
+        </article>
+        {% endwith %}{% empty %}
+        <p class="flex h-12 items-center justify-center rounded-lg border border-dashed border-slate-300 font-mono text-[11px] uppercase tracking-[0.2em] text-slate-400">— No traffic —</p>
+        {% endfor %}
+      </div>
+    </section>
+    {% endfor %}
+  </div>
+</div>
+{% csrf_token %}
+{% endblock %}

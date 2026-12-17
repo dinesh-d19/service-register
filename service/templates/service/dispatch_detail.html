@@ -1,0 +1,34 @@
+{% extends "layouts/app.html" %}
+{% block title %}{{ dispatch.dispatch_no }}{% endblock %}
+{% block width %}max-w-6xl{% endblock %}
+{% block content %}
+<a href="{% url 'service:dispatch_list' %}" class="mb-3 inline-flex items-center gap-1 text-sm text-muted">{% icon "chevron-left" "size-4" %} Dispatch</a>
+<div class="mb-5 flex flex-wrap items-start justify-between gap-3">
+  <div>
+    <div class="flex items-center gap-2"><h1 class="page-title">{{ dispatch.dispatch_no }}</h1>{% if dispatch.is_cancelled %}<span class="chip">Cancelled</span>{% endif %}</div>
+    <p class="mt-1 text-sm text-muted">{{ dispatch.dispatch_date|date:"d M Y" }} · by {{ dispatch.dispatched_by }}</p>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    {# Jobs close when dispatched; cancelling a dispatch (logistics) reopens them. #}
+    {% if can_cancel %}
+    <button hx-get="{% url 'service:dispatch_cancel' dispatch.pk %}" hx-target="#modal" class="btn btn-danger-soft">{% icon "x-circle" "size-4" %} Cancel</button>
+    {% endif %}
+  </div>
+</div>
+{% if dispatch.is_cancelled %}<div class="mb-4 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-700"><b>Cancelled:</b> {{ dispatch.cancel_reason }}</div>{% endif %}
+<div class="grid grid-cols-1 gap-6 md:grid-cols-5">
+  <section class="card md:col-span-2">
+    <div class="card-header"><h2 class="card-title">Consignment</h2></div>
+    <dl class="card-body dl !grid-cols-1">
+      <div><dt>To</dt><dd>{{ dispatch.consignees|default:"—" }}</dd></div>
+      <div><dt>Courier</dt><dd>{{ dispatch.courier|default:"—" }}{% if dispatch.docket_lr_no %} · {{ dispatch.docket_lr_no }}{% endif %}</dd></div>
+      {% if dispatch.invoice_ref %}<div><dt>Invoice</dt><dd>{{ dispatch.invoice_ref }}</dd></div>{% endif %}
+      {% if dispatch.remarks %}<div><dt>Remarks</dt><dd>{{ dispatch.remarks }}</dd></div>{% endif %}
+    </dl>
+  </section>
+  <section class="card md:col-span-3">
+    <div class="card-header"><h2 class="card-title">{{ lines|length }} fan{{ lines|length|pluralize }}</h2></div>
+    <ul class="divide-y divide-slate-100">{% for l in lines %}{% with job=l.job_unit %}<li>{% include "service/partials/job_row.html" %}</li>{% endwith %}{% endfor %}</ul>
+  </section>
+</div>
+{% endblock %}

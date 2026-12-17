@@ -1,0 +1,19 @@
+[project]
+name = "fzservice"
+version = "0.1.0"
+description = "Acme head-office repair workshop service register"
+requires-python = ">=3.12,<3.13"
+
+[tool.pytest.ini_options]
+# --ds wins over the DJANGO_SETTINGS_MODULE env var the containers set.
+python_files = ["test_*.py"]
+testpaths = ["tests", "core"]
+addopts = "--ds=config.settings.test --strict-markers -ra -W error::django.core.paginator.UnorderedObjectListWarning"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["*/migrations/*"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "DJ", "UP"]

@@ -1,0 +1,34 @@
+{% extends "layouts/app.html" %}
+{% block title %}Spare parts{% endblock %}
+{% block fit %}fit-screen{% endblock %}
+{% block content %}
+{% if request.user.is_staff %}<a href="{% url 'masters:index' %}" class="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-slate-700">{% icon "chevron-left" "size-4" %} Master data</a>{% endif %}
+<div class="mb-5 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <h1 class="page-title">Spare parts</h1>
+    <p class="mt-1 max-w-2xl text-sm text-muted">A self-learning catalogue: parts the store adds, plus parts technicians type in while diagnosing. Every spare field in the app searches this list.</p>
+  </div>
+  <a href="{% url 'masters:new' 'spares' %}" class="btn btn-primary">{% icon "plus" "size-4" %} Add spare part</a>
+</div>
+
+{% if counts.review %}
+<a href="?show=review" class="mb-4 flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 transition hover:bg-amber-100/70">
+  {% icon "sparkles" "size-5 text-amber-600" %}
+  <span class="flex-1"><b>{{ counts.review }} auto-learned part{{ counts.review|pluralize }}</b> {{ counts.review|pluralize:"needs,need" }} a check — confirm the name, category, rack and rate, then save.</span>
+  <span class="font-semibold">Review →</span>
+</a>
+{% endif %}
+
+<div class="card fit-fill overflow-hidden">
+  <form class="flex flex-wrap items-center gap-2 border-b border-slate-100 p-3" hx-get="{% url 'masters:list' 'spares' %}" hx-target="#rows" hx-trigger="input changed delay:250ms from:input[name=q], change" hx-push-url="true">
+    <label class="relative min-w-56 flex-1">
+      <span class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-slate-400">{% icon "magnifying-glass" "size-4" %}</span>
+      <input type="search" name="q" value="{{ q }}" placeholder="Search name, category or rack" class="pill-search" autocomplete="off">
+    </label>
+    <select name="show" class="field w-auto rounded-full bg-white py-2.5 pr-9" aria-label="Status">
+      {% for key, label in filters %}<option value="{{ key }}" {% if show == key %}selected{% endif %}>{{ label }}{% if key == "auto" and counts.auto %} ({{ counts.auto }}){% elif key == "review" and counts.review %} ({{ counts.review }}){% endif %}</option>{% endfor %}
+    </select>
+  </form>
+  <div id="rows" class="fit-fill">{% include "masters/partials/spare_rows.html" %}</div>
+</div>
+{% endblock %}

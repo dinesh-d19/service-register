@@ -1,0 +1,100 @@
+{% load ui %}
+{% comment %}Body of the Diagnose Fan modal (Steps 3–5). Driven by Alpine `diagnosis` in static/js/app.js.
+Spare parts: a type-ahead over the spare parts catalogue (/masters/spares/search/); a name that
+isn't on it can be added as a new part (posted as spare_id "new" + spare_name; the catalogue
+learns it when the diagnosis is saved — masters/catalog.py).{% endcomment %}
+{{ picked|json_script:"dx-picked" }}
+<div x-data="diagnosis('dx-picked', '{{ form.outcome.value|default:'' }}', '{{ form.finish.value|default:'now' }}', '{% url 'masters:spare_search' %}', '{{ job.product_id }}')" class="space-y-5">
+  {% if form.non_field_errors %}
+  <div class="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700 ring-1 ring-rose-200">{% for e in form.non_field_errors %}<p>{{ e }}</p>{% endfor %}</div>
+  {% endif %}
+
+  {# ---- Step 3: diagnosed fault ---- #}
+  <div>
+    <label for="{{ form.fault_description.auto_id }}" class="mb-1.5 block text-sm font-semibold text-slate-800">Diagnosed Fault <span class="text-rose-500">*</span></label>
+    <textarea name="{{ form.fault_description.html_name }}" id="{{ form.fault_description.auto_id }}" rows="3" required autofocus
+              placeholder="Describe the diagnosed fault in detail..."
+              class="block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30">{{ form.fault_description.value|default:'' }}</textarea>
+    {% for e in form.fault_description.errors %}<p class="mt-1 text-xs font-medium text-rose-600">{{ e }}</p>{% endfor %}
+  </div>
+
+  {% comment %}Not repairable: "Return as it is" (the desk returns the fan unrepaired) or
+  "Replacement required". Simplified 17 Oct 2026: just the two titles; once Replacement is
+  chosen only the part search shows (its remarks box was removed 23 Oct 2026). Parts picked = a part replacement
+  (a replacement receipt); none, or "Full fan", = the entire fan.{% endcomment %}
+  <div x-show="unrepairable" x-cloak class="space-y-3 rounded-2xl border border-orange-200 bg-orange-50 p-4">
+    <template x-if="outcome !== 'replacement'"><div class="space-y-2.5">
+      <p class="flex items-center gap-2 text-sm font-semibold text-orange-900">{% icon "exclamation-triangle" "size-5 text-orange-600" %} Not repairable</p>
+      <div class="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Not repairable">
+        <button type="button" role="radio" :aria-checked="(outcome === 'beyond_repair').toString()" @click="outcome = 'beyond_repair'"
+                :class="outcome === 'beyond_repair' ? 'border-orange-500 bg-white ring-2 ring-orange-300' : 'border-orange-200 bg-white/60 hover:bg-white'"
+                class="flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-semibold text-slate-900 transition">{% icon "arrow-uturn-left" "size-4 text-orange-600" %} Return as it is</button>
+        <button type="button" role="radio" aria-checked="false" @click="outcome = 'replacement'"
+                class="flex items-center justify-center gap-2 rounded-xl border border-orange-200 bg-white/60 px-3 py-2.5 text-sm font-semibold text-slate-900 transition hover:bg-white">{% icon "cube" "size-4 text-violet-600" %} Replacement required</button>
+      </div>
+    </div></template>
+    <template x-if="outcome === 'replacement'"><div class="space-y-3">
+      <div class="flex items-center justify-between gap-3">
+        <p class="flex items-center gap-2 text-sm font-semibold text-violet-900">{% icon "cube" "size-5 text-violet-600" %} Replacement required</p>
+        <button type="button" @click="outcome = 'beyond_repair'" class="text-xs font-semibold text-orange-700 underline-offset-2 hover:underline">Return as it is instead</button>
+      </div>
+      <div>
+        <p class="mb-1.5 text-sm font-semibold text-slate-800">Part to replace</p>
+        {% include "service/partials/diagnose_picker.html" with replacing=True %}
+      </div>
+    </div></template>
+    <button type="button" @click="outcome = ''" class="text-xs font-semibold text-orange-700 underline-offset-2 hover:underline">It can be repaired after all</button>
+  </div>
+  <input type="radio" name="outcome" value="beyond_repair" x-model="outcome" class="hidden" tabindex="-1" aria-hidden="true">
+  <input type="radio" name="outcome" value="replacement" x-model="outcome" class="hidden" tabindex="-1" aria-hidden="true">
+
+  <template x-if="!unrepairable"><div class="space-y-5">
+  {# ---- Spares needed? ---- #}
+  <fieldset>
+    <legend class="mb-1.5 text-sm font-semibold text-slate-800">Spares needed? <span class="text-rose-500">*</span></legend>
+    <div class="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+      <label class="flex cursor-pointer items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition has-[:checked]:bg-white has-[:checked]:text-emerald-700 has-[:checked]:shadow-sm">
+        <input type="radio" name="outcome" value="spares_needed" x-model="outcome" class="sr-only"> {% icon "cube" "size-4" %} Yes, spares needed
+      </label>
+      <label class="flex cursor-pointer items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition has-[:checked]:bg-white has-[:checked]:text-emerald-700 has-[:checked]:shadow-sm">
+        <input type="radio" name="outcome" value="no_spares" x-model="outcome" class="sr-only"> {% icon "wrench-screwdriver" "size-4" %} No spares
+      </label>
+    </div>
+    {% for e in form.outcome.errors %}<p class="mt-1 text-xs font-medium text-rose-600">Choose whether spares are needed.</p>{% endfor %}
+  </fieldset>
+
+  {# ---- Yes: spare parts type-ahead (the request goes to the desk for approval) ---- #}
+  <section x-show="outcome === 'spares_needed'" x-cloak class="rounded-2xl border border-slate-200/80 bg-slate-50 p-3">
+    {% include "service/partials/diagnose_picker.html" %}
+  </section>
+
+  {# ---- No: shortcut straight to Repair Completed ---- #}
+  <section x-show="outcome === 'no_spares'" x-cloak class="space-y-3 rounded-2xl border border-slate-200/80 bg-slate-50 p-3">
+    <div class="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+      {% for choice in form.finish %}
+      <label class="flex cursor-pointer items-center justify-center rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition has-[:checked]:bg-white has-[:checked]:text-slate-900 has-[:checked]:shadow-sm">
+        <input type="radio" name="finish" value="{{ choice.data.value }}" x-model="finish" class="sr-only"> {{ choice.choice_label }}
+      </label>
+      {% endfor %}
+    </div>
+    <div x-show="finish === 'now'">{{ form.work_done.as_field_group }}</div>
+    <p x-show="finish === 'later'" class="text-xs text-muted">The fan moves to “In repair”; mark it done from the Workshop when finished.</p>
+  </section>
+
+  <p x-show="outcome === 'no_fault'" x-cloak class="rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-800">No fault found — the fan goes to the store for packing, then to the desk and dispatch. <button type="button" @click="outcome = ''" class="font-semibold underline-offset-2 hover:underline">Undo</button></p>
+  <input type="radio" name="outcome" value="no_fault" x-model="outcome" class="hidden" tabindex="-1" aria-hidden="true">
+  </div></template>
+
+  <div class="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:items-center">
+    <div class="flex items-center gap-1 sm:mr-auto" x-show="!unrepairable">
+      <button type="button" @click="outcome = 'beyond_repair'"
+              class="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-orange-200 bg-orange-50 px-3.5 py-2 text-sm font-semibold text-orange-700 transition hover:bg-orange-100">{% icon "exclamation-triangle" "size-4" %} Not repairable</button>
+      <button type="button" x-show="outcome !== 'no_fault'" @click="outcome = 'no_fault'" class="whitespace-nowrap rounded-xl px-2.5 py-2 text-xs font-medium text-muted hover:bg-slate-100 hover:text-slate-700">No fault found</button>
+    </div>
+    <button type="button" onclick="closeModal()" class="rounded-xl px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100" :class="unrepairable && 'sm:ml-auto'">Cancel</button>
+    <button type="submit" :disabled="!ready"
+            :class="outcome === 'replacement' ? 'bg-violet-600 hover:bg-violet-700 shadow-violet-600/20' : unrepairable ? 'bg-orange-600 hover:bg-orange-700 shadow-orange-600/20' : 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20'"
+            class="whitespace-nowrap rounded-xl px-5 py-2.5 text-sm font-semibold text-white shadow-md transition disabled:cursor-not-allowed disabled:opacity-50"
+            x-text="submitLabel">Save</button>
+  </div>
+</div>

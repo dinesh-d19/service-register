@@ -1,0 +1,80 @@
+{% load ui %}
+{% comment %}One fan on the Workshop page, in the focus list and on the Kanban board.
+  {% include "service/partials/workshop_card.html" with job=job key=s.key %}
+On the board a card with legal moves is draggable; data-moves holds them (see _board_moves).{% endcomment %}
+<article data-find="{{ job.job_no|lower }} {{ job.product|lower }} {{ job.inward.sender_name|lower }}" {% if not board %}x-show="found($el)"{% endif %}
+         class="card flex flex-col overflow-hidden {% if job.priority == 'urgent' %}border-l-4 border-l-rose-500 ring-2 ring-rose-300{% endif %}"
+         {% if board and job.board_moves != "{}" %}draggable="true" data-moves="{{ job.board_moves }}" data-job="{{ job.display_no }}"
+         @dragstart="drag($event)" @dragend="end()" :class="dragging && dragging.job === '{{ job.display_no }}' && 'opacity-50'"
+         title="Drag to the next column, or use the button"{% endif %}>
+  <a href="{% url 'service:job_detail' job.pk %}" class="block flex-1 px-3.5 pb-3 pt-3" draggable="false">
+    <div class="flex items-start justify-between gap-3">
+      <div class="min-w-0">
+        <p class="truncate text-[15px] font-semibold leading-snug text-slate-900">{{ job.product }}</p>
+        <p class="truncate text-xs text-muted">{{ job.display_no }}{% if job.inward.sender_name %} <span class="font-medium text-slate-600">({{ job.inward.sender_name }})</span>{% endif %}</p>
+        {% coverage_tag job as covered %}{% if covered %}<p class="mt-1">{{ covered }}</p>{% endif %}
+      </div>
+      <div class="shrink-0 text-right">
+        <p class="text-xs font-semibold tabular-nums {{ job.age_days|age_tone }}">{{ job.age_days|days }}</p>
+        {% if job.priority == "urgent" %}<span class="mt-1 inline-block">{% urgent_badge job %}</span>{% endif %}
+      </div>
+    </div>
+    {% comment %}The customer's complaint, unless it's only the "awaiting diagnosis" placeholder.
+    To diagnose (16 Oct 2026): the accessories that came with the fan on the same line —
+    “Not working” | Acc: Blades, canopy. No pipe when nothing was written.{% endcomment %}
+    {% with acc=job.accessories_received.strip %}
+    {% if job.has_reported_issue or key == "diagnose" and acc %}
+    <p class="mt-1.5 line-clamp-2 text-sm text-slate-600">{% if job.has_reported_issue %}“{{ job.reported_issue }}”{% endif %}{% if key == "diagnose" and acc %}{% if job.has_reported_issue %} <span class="text-slate-400">|</span> {% endif %}<span class="text-xs font-semibold text-slate-900">Acc: {{ acc }}</span>{% endif %}</p>
+    {% endif %}
+    {% endwith %}
+    {% if key != "diagnose" or job.is_chargeable or job.billing %}
+    <div class="mt-2 flex flex-wrap items-center gap-1.5">
+      {# Every fan waiting for diagnosis is "In workshop", so the tag only shows from the next stage on. #}
+      {% if key != "diagnose" %}{% job_status job %}{% endif %}
+      {% billing_badge job short=True %}
+    </div>
+    {% endif %}
+    {% if job.hold_reason %}<p class="mt-1.5 text-xs text-rose-600">{{ job.get_hold_reason_display }}{% if job.hold_remarks %}: {{ job.hold_remarks|truncatechars:50 }}{% endif %}</p>{% endif %}
+    {% if job.current_receipt and key != "diagnose" %}
+    <ul class="mt-2 flex flex-wrap gap-1">
+      {% for l in job.current_receipt.lines.all %}<li class="chip">{{ l.spare.spare_name }} × {{ l.qty_required|qty }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+  </a>
+  {% if job.current_receipt and job.current_receipt.receipt_no and key != "diagnose" %}
+  <a href="{% url 'service:job_receipt_pdf' job.pk %}" target="_blank" draggable="false"
+     class="mx-3.5 mb-2.5 inline-flex items-center gap-1.5 self-start rounded-lg px-1.5 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+     title="Download {{ job.current_receipt.receipt_no }} as PDF">{% icon "arrow-down-tray" "size-3.5" %} Download receipt PDF</a>
+  {% endif %}
+
+  {% if can_act %}
+  {% if key == "diagnose" and can_diagnose %}
+  {# One button: spares are requested inside the Diagnose Fan popup. #}
+  <div class="border-t border-slate-100 p-2.5">
+    <button hx-get="{% url 'service:diagnose' job.pk %}" hx-target="#modal" class="btn btn-stage btn-diagnose w-full">{% icon "wrench-screwdriver" "size-4 opacity-80" %} Diagnose fault</button>
+  </div>
+  {% elif key == "listed" %}
+  <div class="flex items-center justify-between gap-2 border-t border-slate-100 p-2.5">
+    <p class="flex items-center gap-1.5 text-xs font-medium text-brand-700">{% icon "clock" "size-4" %}{% if job.current_status == "spares_requested" %}Waiting for desk approval{% else %}{{ job.get_current_status_display }}{% endif %}</p>
+    {% if job.current_status == "spares_requested" and can_diagnose %}<button hx-get="{% url 'service:diagnose' job.pk %}" hx-target="#modal" class="btn btn-secondary btn-sm rounded-xl">{% icon "pencil-square" "size-4" %} Change</button>{% endif %}
+  </div>
+  {% elif key == "parts" %}
+  <div class="border-t border-slate-100 p-2.5">
+    {% if job.pending_issue and can_repair %}
+    <form method="post" action="{% url 'service:acknowledge' job.pending_issue.pk %}">{% csrf_token %}
+      <input type="hidden" name="next" :value="location.pathname + location.search">
+      <button class="btn btn-stage btn-collect w-full">{% icon "check-circle" "size-4 opacity-80" %} I received the parts</button>
+    </form>
+    <p class="mt-1.5 text-center text-[11px] text-muted">Issued as {{ job.pending_issue.issue_no }} — confirm once they're in hand.</p>
+    {% else %}
+    <p class="py-1.5 text-center text-xs text-muted">Approved — waiting for the store to issue the parts.</p>
+    {% endif %}
+  </div>
+  {% elif key == "repair" and can_repair %}
+  <div class="grid grid-cols-[1fr_auto] gap-2 border-t border-slate-100 p-2.5">
+    <a href="{% url 'service:complete' job.pk %}" :href="'{% url 'service:complete' job.pk %}?next=' + encodeURIComponent(location.pathname + location.search)" class="btn btn-stage btn-repair w-full" draggable="false">{% icon "check-circle" "size-4 opacity-80" %} Complete repair</a>
+    {% if job.current_status == "under_repair" and can_diagnose and can_request %}<button hx-get="{% url 'service:diagnose' job.pk %}?spares=1" hx-target="#modal" class="btn btn-stage btn-repair-soft px-3 shadow-none" title="Request more spares">{% icon "cube" "size-4" %}<span class="sr-only">More spares</span></button>{% endif %}
+  </div>
+  {% endif %}
+  {% endif %}
+</article>
